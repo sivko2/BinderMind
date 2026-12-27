@@ -6,6 +6,12 @@ BinderMind is a local knowledge manager for Windows 11. You give it your documen
 questions (**Ask**). A language model on your own computer answers with their help, names its sources and adds its
 general knowledge. Documents, notes and questions never leave the computer.
 
+![BinderMind main screenshot](screen_1.png)
+
+![BinderMind training screenshot](screen_2.png)
+
+![BinderMind chat screenshot](screen_3.png)
+
 Made by Pronic Apps, Roman Verhovšek s.p. Written in C++ and QML with Qt 6 and [llama.cpp](https://github.com/ggml-org/llama.cpp).
 
 ## For users
