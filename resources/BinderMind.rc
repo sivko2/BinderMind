@@ -1,0 +1,42 @@
+// Windows resources of BinderMind.exe: application icon and version information.
+#pragma code_page(65001)
+#include <windows.h>
+#include "BinderMind_buildrun.h"
+
+// Version as text
+#define TEXT_OF_VALUE(value) #value
+#define TEXT_OF(value) TEXT_OF_VALUE(value)
+#define VERSION_TEXT TEXT_OF(BINDERMIND_VERSION_MAJOR) "." TEXT_OF(BINDERMIND_VERSION_MINOR) "-b" TEXT_OF(BINDERMIND_BUILDRUN)
+
+// Application and window icon
+IDI_ICON1 ICON "icons/BinderMind.ico"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     BINDERMIND_VERSION_MAJOR, BINDERMIND_VERSION_MINOR, BINDERMIND_BUILDRUN, 0
+PRODUCTVERSION  BINDERMIND_VERSION_MAJOR, BINDERMIND_VERSION_MINOR, BINDERMIND_BUILDRUN, 0
+FILEFLAGSMASK   0x3fL
+FILEFLAGS       0x0L
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Pronic Apps, Roman Verhovšek s.p."
+            VALUE "FileDescription", "BinderMind - Knowledge Management System with AI"
+            // Without this one, some programs show none of the texts
+            VALUE "FileVersion", VERSION_TEXT
+            VALUE "InternalName", "BinderMind"
+            VALUE "LegalCopyright", "Copyright (C) Pronic Apps, Roman Verhovšek s.p."
+            VALUE "OriginalFilename", "BinderMind.exe"
+            VALUE "ProductName", "BinderMind - Knowledge Management System with AI"
+            VALUE "ProductVersion", VERSION_TEXT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

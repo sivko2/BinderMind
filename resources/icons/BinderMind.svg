@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26A69A"/>
+      <stop offset="0.55" stop-color="#00796B"/>
+      <stop offset="1" stop-color="#0B3B45"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD54F"/>
+      <stop offset="1" stop-color="#FFB300"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#bg)"/>
+  <!-- Two binders that stand upright -->
+  <rect x="46" y="72" width="42" height="116" rx="8" fill="#FFFFFF"/>
+  <rect x="55" y="88" width="24" height="32" rx="4" fill="#80CBC4"/>
+  <circle cx="67" cy="162" r="9" fill="#00796B"/>
+  <rect x="94" y="56" width="42" height="132" rx="8" fill="#B2DFDB"/>
+  <rect x="103" y="72" width="24" height="32" rx="4" fill="#FFFFFF"/>
+  <circle cx="115" cy="162" r="9" fill="#00796B"/>
+  <!-- The one that leans on them and has an idea -->
+  <g transform="rotate(-14 170 188)">
+    <rect x="150" y="68" width="42" height="120" rx="8" fill="url(#amber)"/>
+    <rect x="159" y="84" width="24" height="32" rx="4" fill="#FFF8E1"/>
+    <circle cx="171" cy="162" r="9" fill="#0B3B45"/>
+  </g>
+  <path d="M196 34 C199 49 203 53 218 56 C203 59 199 63 196 78 C193 63 189 59 174 56 C189 53 193 49 196 34 Z" fill="#FFF8E1"/>
+  <!-- Shelf -->
+  <rect x="34" y="192" width="188" height="14" rx="7" fill="#E0F2F1"/>
+</svg>

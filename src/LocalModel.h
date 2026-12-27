@@ -1,0 +1,136 @@
+#pragma once
+
+#include <QList>
+#include <QPair>
+#include <QString>
+
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+struct llama_batch_ext;
+struct llama_context;
+struct llama_model;
+
+// A language model on this computer (llama.cpp), on the graphics card or the processor.
+// All functions of one object have to be called from the same thread.
+class LocalModel
+{
+public:
+    // Marks a model expects around the parts of a prompt
+    enum Format
+    {
+        ChatMl,     // EuroLLM
+        Qwen,       // Qwen 3.5, without thinking
+        Gemma,      // Gemma 4 E2B and E4B, without thinking
+        GemmaLarge, // Larger Gemma 4, without thinking
+        Mistral,    // Ministral 3
+        Granite     // Granite 4.2, without thinking
+    };
+
+    // How an answer ended
+    enum Result
+    {
+        Complete, // The model said everything
+        Cut,      // The longest answer was reached
+        Stopped,  // The user gave up
+        TooLong,  // The question does not fit into the working memory
+        Failed    // The model or the graphics card failed
+    };
+
+    LocalModel() = default;
+    ~LocalModel();
+    LocalModel(const LocalModel &) = delete;
+    LocalModel &operator=(const LocalModel &) = delete;
+
+    /*
+     * Returns: True when the processor has the instructions the library was built for (AVX2 and others).
+     */
+    static bool supported();
+
+    /*
+     * Looks for a graphics card with enough free memory: first one of its own, then the graphics of the processor.
+     *
+     * Parameters:
+     * - memory: Memory the model needs, in bytes.
+     *
+     * Returns: Name of the graphics card, empty when there is none.
+     */
+    static QString findGpu(qint64 memory);
+
+    /*
+     * Loads a model.
+     *
+     * Parameters:
+     * - path: File.
+     * - format: Prompt format.
+     * - threads: Number of processor threads.
+     * - gpu: Name from findGpu, empty to use the processor.
+     * - stop: Asked again and again while the model is loaded; true gives up.
+     *
+     * Returns: False when it failed or was given up.
+     */
+    bool load(const QString &path, Format format, int threads, const QString &gpu, const std::function<bool()> &stop);
+
+    /*
+     * Returns: File of the loaded model, empty when there is none.
+     */
+    QString path() const;
+
+    /*
+     * Answers a question.
+     *
+     * Parameters:
+     * - instructions: What the model has to know about its task.
+     * - history: Earlier questions and answers. The oldest ones are left out when there is no room.
+     * - question: Question with everything that belongs to it.
+     * - text: Receives every new piece of the answer.
+     * - stop: Asked again and again while the model works; true gives up.
+     *
+     * Returns: How the answer ended.
+     */
+    Result answer(const QString &instructions, const QList<QPair<QString, QString>> &history, const QString &question,
+                  const std::function<void(const QString &)> &text, const std::function<bool()> &stop);
+
+    /*
+     * Frees the model.
+     */
+    void unload();
+
+private:
+    /*
+     * Writes the prompt.
+     *
+     * Parameters:
+     * - instructions: What the model has to know about its task.
+     * - history: Earlier questions and answers.
+     * - question: Question with everything that belongs to it.
+     *
+     * Returns: Tokens; empty when they do not fit into the working memory.
+     */
+    std::vector<int32_t> prompt(const QString &instructions, const QList<QPair<QString, QString>> &history, const QString &question) const;
+
+    /*
+     * Lets the model read tokens.
+     *
+     * Parameters:
+     * - tokens: Tokens.
+     * - start: Position of the first one.
+     *
+     * Returns: False when it failed or was given up.
+     */
+    bool read(const std::vector<int32_t> &tokens, int start);
+
+    // Loaded file
+    QString m_path;
+    // Prompt format
+    Format m_format = ChatMl;
+    // Tells whether to give up
+    std::function<bool()> m_stop;
+    // Model
+    llama_model *m_model_ptr = nullptr;
+    // Working memory of the model
+    llama_context *m_context_ptr = nullptr;
+    // Tokens handed to the model
+    llama_batch_ext *m_batch_ptr = nullptr;
+};

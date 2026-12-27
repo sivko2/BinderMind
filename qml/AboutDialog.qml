@@ -1,0 +1,119 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Controls.Material
+import QtQuick.Layouts
+import QtQuick.Window
+import BinderMind.Core
+
+// About dialog: product, version, copyright, Qt and engine credits
+Window {
+    id: dialog
+
+    title: AppInfo.fullTitle
+    width: 480
+    height: 500
+    minimumWidth: 480
+    minimumHeight: 500
+    maximumWidth: 480
+    maximumHeight: 500
+    modality: Qt.ApplicationModal
+    flags: Qt.Dialog | Qt.WindowTitleHint | Qt.WindowCloseButtonHint
+
+    Material.theme: Settings.darkMode ? Material.Dark : Material.Light
+    Material.accent: Material.Teal
+    color: Material.backgroundColor
+
+    ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 24
+        spacing: 8
+
+        Image {
+            source: "qrc:/qt/qml/BinderMind/resources/icons/BinderMind.svg"
+            sourceSize: Qt.size(96, 96)
+            Layout.alignment: Qt.AlignHCenter
+        }
+
+        Label {
+            text: AppInfo.productName
+            font.pixelSize: 17
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            Layout.maximumWidth: 432
+            font.weight: Font.DemiBold
+            Layout.alignment: Qt.AlignHCenter
+        }
+
+        Label {
+            text: qsTr("Version %1").arg(AppInfo.version)
+            opacity: 0.75
+            Layout.alignment: Qt.AlignHCenter
+        }
+
+        Label {
+            text: AppInfo.tagline
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            Layout.maximumWidth: 432
+            font.italic: true
+            opacity: 0.85
+            Layout.alignment: Qt.AlignHCenter
+        }
+
+        Label {
+            text: qsTr("Answers from your own documents and notes, with a language model on your computer")
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            Layout.fillWidth: true
+            Layout.topMargin: 6
+        }
+
+        Label {
+            text: qsTr("Built with Qt %1 (C++ and QML).\nQt is a trademark of The Qt Company Ltd.").arg(AppInfo.qtVersion)
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            opacity: 0.75
+            font.pixelSize: 10
+            Layout.fillWidth: true
+        }
+
+        Label {
+            text: qsTr("Local language models run with llama.cpp, © The ggml authors (MIT license).")
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+            opacity: 0.75
+            font.pixelSize: 10
+            Layout.fillWidth: true
+        }
+
+        Item { Layout.fillHeight: true }
+
+        RowLayout {
+            spacing: 8
+            Layout.alignment: Qt.AlignHCenter
+
+            Image {
+                source: "qrc:/qt/qml/BinderMind/resources/images/pronic_apps_logo.png"
+                sourceSize.height: 48
+                Layout.preferredHeight: 24
+                Layout.preferredWidth: 24 * implicitWidth / Math.max(1, implicitHeight)
+                fillMode: Image.PreserveAspectFit
+                mipmap: true
+            }
+
+            Label {
+                text: AppInfo.copyright
+                font.pixelSize: 10
+                wrapMode: Text.WordWrap
+            }
+        }
+
+        PushButton {
+            text: qsTr("OK")
+            highlighted: true
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 8
+            onClicked: dialog.close()
+        }
+    }
+}

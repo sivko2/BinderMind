@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>BinderMind Help</title>
+</head>
+<body>
+
+<h2>Welcome to BinderMind</h2>
+<p>BinderMind is a <b>quiet shelf that remembers everything</b>. You give it your documents and notes, and it
+answers your questions with their help and with the general knowledge of a language model.
+<span style="color:{{accent}}">Everything runs on your own computer.</span></p>
+<div class="cards">
+  <div class="card"><h3>Train</h3><p>Add documents, whole folders and your own notes.</p></div>
+  <div class="card"><h3>Ask</h3><p>Get help, guidance and step-by-step descriptions, with the sources.</p></div>
+  <div class="card"><h3>Private</h3><p>Documents, notes and questions never leave this computer.</p></div>
+</div>
+
+<h2>Getting started</h2>
+<ol>
+  <li>Open <b>BinderMind &gt; Settings</b> and press <b>Download</b> below the language model. BinderMind has looked at your computer and offers the sizes that suit it.</li>
+  <li>Press <b>Train</b> and add documents or write a note.</li>
+  <li>Press <b>Ask</b> and type your question.</li>
+</ol>
+<div class="callout tip">You can train and ask while a model is downloaded or documents are read. Answers use what is trained so far, and need a model that is complete.</div>
+<div class="callout note">Closing the main window does not stop BinderMind; it stays in the system tray next to the clock. Use <b>BinderMind &gt; Exit</b> to quit.</div>
+
+<h2>Training</h2>
+<div class="defs">
+  <dl>
+    <dt>Add files</dt><dd>Choose one or more documents. You can also drop files and folders into the list.</dd>
+    <dt>Add folder</dt><dd>Adds every readable document in the folder and the folders inside it. Hidden folders are left out.</dd>
+    <dt>Write a note</dt><dd>For everything that is in no document: tips, rules, addresses, how you do things.</dd>
+    <dt>Train again</dt><dd>Reads documents that changed since the last training, and those that could not be read. BinderMind does not do this by itself.</dd>
+    <dt>Forget</dt><dd>The bin removes a document from the knowledge. The file itself is never changed or deleted. A deleted note is gone.</dd>
+  </dl>
+</div>
+<p>BinderMind reads PDF, Word (docx), OpenDocument (odt), HTML, Markdown, text, log, CSV, JSON, XML, YAML and INI files up to 200 MB.</p>
+<div class="callout note">Scanned PDF files are pictures without text and cannot be read. Files with a password cannot be read either.</div>
+<div class="callout ok">Training does not change the language model. BinderMind cuts your documents into passages and builds an index of them. For every question it finds the best passages and hands them to the model. New knowledge is therefore available at once, can be forgotten again and works with every model.</div>
+
+<h2>Asking</h2>
+<div class="defs">
+  <dl>
+    <dt>Enter</dt><dd>Asks the question. <b>Shift+Enter</b> starts a new line.</dd>
+    <dt>Stop</dt><dd>Ends an answer early. What is written already stays.</dd>
+    <dt>Sources</dt><dd>The numbers below an answer are the passages the model got. Click one to read it and to open its file.</dd>
+    <dt>Follow-up questions</dt><dd>BinderMind remembers the conversation, so you can ask &quot;And in winter?&quot;.</dd>
+    <dt>New conversation</dt><dd>Forgets the questions so far. Do this when you change the subject. Conversations are never saved.</dd>
+  </dl>
+</div>
+<div class="callout tip">BinderMind looks for the <b>words</b> of your question. Use the words that are in your documents, and ask in their language.</div>
+
+<h2>How far to trust an answer</h2>
+<div class="trust" level="high">The answer names a source like [1], and the passage says the same when you open it.</div>
+<div class="trust" level="medium">The answer comes from the general knowledge of the model. It is often right, but may be out of date.</div>
+<div class="trust" level="low">Numbers, dates, names, medical or legal advice without a source. Check them elsewhere.</div>
+
+<h2>Language models</h2>
+<div class="defs">
+  <dl>
+    <dt>Qwen</dt><dd>Good all-rounder and the default.</dd>
+    <dt>Gemma 4</dt><dd>From Google; writes well in many languages.</dd>
+    <dt>Ministral</dt><dd>From Mistral AI in France; good in European languages.</dd>
+    <dt>EuroLLM</dt><dd>Made in Europe for all official languages of the European Union.</dd>
+    <dt>Granite</dt><dd>From IBM; made for work with business documents.</dd>
+  </dl>
+</div>
+<p>Larger models answer better but need more memory. A model that fits into the memory of your graphics card is much
+faster than one on the processor. The first answer takes longer, because the model has to be loaded; after five minutes without a
+question its memory is freed again.</p>
+<div class="defs">
+  <dl>
+    <dt>Download</dt><dd>Gets the chosen model from Hugging Face and checks it.</dd>
+    <dt>Cancel</dt><dd>Stops the download. The part that is here is kept.</dd>
+    <dt>Continue</dt><dd>Goes on with a download that was stopped.</dd>
+    <dt>Delete</dt><dd>Removes the model from the disk.</dd>
+  </dl>
+</div>
+
+<h2>Settings</h2>
+<div class="defs">
+  <dl>
+    <dt>Start at login</dt><dd>Windows starts BinderMind in the system tray after you log in.</dd>
+    <dt>Dark mode</dt><dd>Switches all windows to dark colours.</dd>
+    <dt>LLM AI model</dt><dd>Chooses, downloads and deletes the language model.</dd>
+  </dl>
+</div>
+
+<h2>Keyboard</h2>
+<div class="defs">
+  <dl>
+    <dt>Ctrl+T</dt><dd>Train</dd>
+    <dt>Ctrl+K</dt><dd>Ask</dd>
+    <dt>Ctrl+,</dt><dd>Settings</dd>
+    <dt>F1</dt><dd>This help</dd>
+  </dl>
+</div>
+
+<h2>Your data</h2>
+<p>The knowledge and the models are in the folder <code style="background-color:{{code}}">%LOCALAPPDATA%\BinderMind</code>. The knowledge holds the
+text of your documents and notes and is not encrypted, so protect your Windows account.</p>
+<p>A new version keeps the settings, the knowledge and the models. When you uninstall BinderMind, the settings and the models are deleted, and you are
+asked about the knowledge.</p>
+<div class="callout ok">BinderMind uses the internet for one thing only: to download a model when you press Download or Continue.</div>
+
+<h2>When something does not work</h2>
+<div class="defs">
+  <dl>
+    <dt>The model could not be used</dt><dd>There is not enough free memory. Close other programs, or choose a smaller model.</dd>
+    <dt>Answers are slow</dt><dd>The model runs on the processor. Close programs that use the graphics card, or choose a smaller model.</dd>
+    <dt>My document is not found</dt><dd>Look into the training window whether it is trained, then use words that are in the document.</dd>
+    <dt>The download stops</dt><dd>Press <b>Continue</b>. Nothing that is here already is loaded again.</dd>
+  </dl>
+</div>
+
+</body>
+</html>
