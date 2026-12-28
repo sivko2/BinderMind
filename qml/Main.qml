@@ -17,6 +17,9 @@ ApplicationWindow {
     // Intro window while it is shown (kept referenced for the same reason)
     property var splashWindow: null
 
+    // Temperatures from here on are highlighted, in degrees Celsius
+    readonly property int hotDegrees: 90
+
     title: AppInfo.fullTitle
     // Size and position are set once in Component.onCompleted (remembered size or 85% of the screen)
     minimumWidth: 720
@@ -84,6 +87,11 @@ ApplicationWindow {
             Settings.mainWindowSize = Qt.size(mainWindow.width, mainWindow.height)
     }
 
+    // Temperature for the status bar
+    function degrees(value) {
+        return value < 0 ? "–" : qsTr("%1 °C").arg(value)
+    }
+
     // Tells the tray what is being done
     function showActivity() {
         Tray.setStatus(Trainer.training ? Trainer.status
@@ -97,6 +105,13 @@ ApplicationWindow {
             Settings.mainWindowMaximized = true
         else if (visibility === Window.Windowed)
             Settings.mainWindowMaximized = false
+    }
+
+    // Nobody sees the temperatures while the window is hidden or minimized
+    Binding {
+        target: Temperatures
+        property: "active"
+        value: mainWindow.visibility !== Window.Hidden && mainWindow.visibility !== Window.Minimized
     }
 
     // Stores the size once the user stops resizing
@@ -280,6 +295,33 @@ ApplicationWindow {
                 elide: Text.ElideRight
                 font.pixelSize: 12
                 Layout.fillWidth: true
+            }
+
+            Label {
+                objectName: "cpuTemperature"
+                text: qsTr("CPU: %1").arg(mainWindow.degrees(Temperatures.cpu))
+                color: Temperatures.cpu >= mainWindow.hotDegrees ? "#ffcc80" : "white"
+                font.pixelSize: 12
+                font.bold: Temperatures.cpu >= mainWindow.hotDegrees
+
+                HoverHandler { id: cpuHover }
+                ToolTip.visible: cpuHover.hovered
+                ToolTip.text: Temperatures.cpu < 0 ? qsTr("This computer does not tell the temperature of the processor.")
+                              : Temperatures.cpuIsZone ? qsTr("Temperature near the processor, from a sensor of the computer")
+                                                       : qsTr("Temperature of the processor chip")
+            }
+
+            Label {
+                objectName: "gpuTemperature"
+                text: qsTr("GPU: %1").arg(mainWindow.degrees(Temperatures.gpu))
+                color: Temperatures.gpu >= mainWindow.hotDegrees ? "#ffcc80" : "white"
+                font.pixelSize: 12
+                font.bold: Temperatures.gpu >= mainWindow.hotDegrees
+
+                HoverHandler { id: gpuHover }
+                ToolTip.visible: gpuHover.hovered
+                ToolTip.text: Temperatures.gpu < 0 ? qsTr("The graphics card does not tell its temperature.")
+                                                   : qsTr("Temperature of the graphics card")
             }
 
             Label {
