@@ -94,7 +94,9 @@ QStringList ModelStore::names() const
 
     for (const ModelInfo &model : m_models)
     {
-        result.append(tr("%1 (download %2, memory %3)").arg(model.name, gigabytes(model.size), gigabytes(model.memory)));
+        const QString text = m_recommended.contains(model.id) ? tr("%1 - recommended (download %2, memory %3)")
+                                                              : tr("%1 (download %2, memory %3)");
+        result.append(text.arg(model.name, gigabytes(model.size), gigabytes(model.memory)));
     }
 
     return result;
@@ -162,11 +164,22 @@ void ModelStore::refresh()
 {
     const QString chosen = m_settings_ptr->model();
     const QList<ModelInfo> best = ModelCatalog::best(m_hardware);
+    const QList<ModelInfo> offered = ModelCatalog::offered(m_hardware);
     m_models.clear();
+    m_recommended.clear();
+
+    for (const ModelInfo &model : best)
+    {
+        // On a weak computer even the smallest model of a family may be too large
+        if (ModelCatalog::place(model, m_hardware) != ModelCatalog::Nowhere)
+        {
+            m_recommended.append(model.id);
+        }
+    }
 
     for (const ModelInfo &model : ModelCatalog::all())
     {
-        const bool suits = std::any_of(best.begin(), best.end(), [&model](const ModelInfo &other)
+        const bool suits = std::any_of(offered.begin(), offered.end(), [&model](const ModelInfo &other)
         {
             return other.id == model.id;
         });
@@ -181,8 +194,15 @@ void ModelStore::refresh()
 
     for (int i = 0; i < m_models.size(); ++i)
     {
-        // Until the user chooses, the best model of the first family
-        if (m_models.at(i).id == (chosen.isEmpty() ? best.constFirst().id : chosen))
+        if (m_models.at(i).id == chosen)
+        {
+            m_current = i;
+
+            break;
+        }
+
+        // Until the user chooses a known model, the best one of the first family
+        if (m_models.at(i).id == best.constFirst().id)
         {
             m_current = i;
         }

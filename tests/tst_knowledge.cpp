@@ -374,6 +374,28 @@ private slots:
         QCOMPARE(ids, expected);
     }
 
+    /* The best model of every family is offered together with the smaller ones. */
+    void offersSmallerModels()
+    {
+        const auto ids = [](const Hardware &hardware)
+        {
+            QStringList result;
+
+            for (const ModelInfo &model : ModelCatalog::offered(hardware))
+            {
+                result.append(model.id);
+            }
+
+            return result;
+        };
+
+        QCOMPARE(ids({ 4 * GIB, 0 }), QStringList({ "qwen-0.8b", "gemma-e2b", "ministral-3b", "eurollm-1.7b", "granite-3b" }));
+        QCOMPARE(ids({ 16 * GIB, 8 * GIB }), QStringList({ "qwen-0.8b", "qwen-2b", "qwen-4b", "qwen-9b", "gemma-e2b", "gemma-e4b",
+                                                         "ministral-3b", "ministral-8b", "eurollm-1.7b", "eurollm-9b",
+                                                         "granite-3b", "granite-8b" }));
+        QCOMPARE(ids({ 64 * GIB, 24 * GIB }).size(), ModelCatalog::all().size());
+    }
+
     /* Temperatures of different computers. */
     void choosesTemperatures()
     {

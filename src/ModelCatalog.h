@@ -75,4 +75,14 @@ public:
      * Returns: One model per family.
      */
     static QList<ModelInfo> best(const Hardware &hardware);
+
+    /*
+     * Finds the models to offer: the best one of every family and all smaller ones of that family.
+     *
+     * Parameters:
+     * - hardware: Computer.
+     *
+     * Returns: Models, by family and from small to large.
+     */
+    static QList<ModelInfo> offered(const Hardware &hardware);
 };

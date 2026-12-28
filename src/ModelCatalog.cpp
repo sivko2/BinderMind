@@ -126,3 +126,27 @@ QList<ModelInfo> ModelCatalog::best(const Hardware &hardware)
 
     return result;
 }
+
+QList<ModelInfo> ModelCatalog::offered(const Hardware &hardware)
+{
+    QList<ModelInfo> result;
+
+    for (const ModelInfo &largest : best(hardware))
+    {
+        for (const ModelInfo &model : all())
+        {
+            if (model.family == largest.family)
+            {
+                result.append(model);
+            }
+
+            // The models of a family are sorted by size
+            if (model.id == largest.id)
+            {
+                break;
+            }
+        }
+    }
+
+    return result;
+}
