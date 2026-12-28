@@ -116,7 +116,7 @@ ApplicationWindow {
                 }
 
                 Label {
-                    text: qsTr("This computer: %1. The models below are the sizes that suit it best.").arg(Computer.summary)
+                    text: qsTr("This computer: %1. The recommended models suit it best; the smaller ones are faster and need less memory, but answer less well.").arg(Computer.summary)
                     textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                     opacity: 0.7

@@ -16,7 +16,7 @@
 // Downloads language models from Hugging Face when the user asks for it, and keeps them in
 // %LOCALAPPDATA%\BinderMind\models. Files, sizes and checksums are built in, so nobody can
 // hand BinderMind another file. Nothing about the user or their knowledge is sent.
-// Of every family the size that suits this computer is offered, and every model that is already here.
+// Of every family the best size for this computer and all smaller ones are offered, and every model that is already here.
 class ModelStore : public QObject
 {
     Q_OBJECT
@@ -51,7 +51,7 @@ public:
     bool supported() const;
 
     /*
-     * Returns: Names of the models with their sizes, for the user.
+     * Returns: Names of the models with their sizes, for the user. The best ones are marked as recommended.
      */
     QStringList names() const;
 
@@ -162,7 +162,7 @@ private:
     void request(const QUrl &url, int redirects);
 
     /*
-     * Finds the models to offer: the best one of every family, the chosen one and those on the disk.
+     * Finds the models to offer: the best one of every family, the smaller ones, the chosen one and those on the disk.
      */
     void refresh();
 
@@ -191,8 +191,10 @@ private:
     Settings *m_settings_ptr;
     // Sizes of this computer
     Hardware m_hardware;
-    // Offered models; the first one is the default
+    // Offered models
     QList<ModelInfo> m_models;
+    // Names (ModelInfo::id) of the models that suit this computer best
+    QStringList m_recommended;
     // Position of the chosen model
     int m_current;
     // Connections

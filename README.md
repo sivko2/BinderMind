@@ -18,7 +18,8 @@ Made by Pronic Apps, Roman Verhovšek s.p. Written in C++ and QML with Qt 6 and 
 
 1. Install `BinderMindSetup-v[MAJOR].[MINOR]-b[BUILDRUN].exe` and start BinderMind.
 2. Open **BinderMind > Settings** and download a language model. BinderMind looks at the processor, memory and graphics
-   card and offers the size of every family (Qwen, Gemma 4, Ministral, EuroLLM, Granite) that suits the computer.
+   card and recommends the size of every family (Qwen, Gemma 4, Ministral, EuroLLM, Granite) that suits the computer best.
+   The smaller sizes are offered too: they are faster and need less memory, but answer less well.
 3. Press **Train** and add files, folders or notes.
 4. Press **Ask**.
 
