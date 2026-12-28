@@ -19,6 +19,8 @@ static const int PASSAGES = 6;
 static const int MAX_QUESTION = 4000;
 // Time between two updates of the answer, in milliseconds
 static const int TEXT_MS = 100;
+// Time between two updates of the tokens and the time, in milliseconds
+static const int STATS_MS = 100;
 // Time after which an unused model is freed, in milliseconds
 static const int IDLE_MS = 5 * 60 * 1000;
 
@@ -58,6 +60,12 @@ Asker::Asker(ModelStore *models_ptr, const Settings *settings_ptr, QObject *pare
     connect(&m_textTimer, &QTimer::timeout, this, [this]()
     {
         touch({ AnswerRole });
+    });
+    m_statsTimer.setInterval(STATS_MS);
+    connect(&m_statsTimer, &QTimer::timeout, this, [this]()
+    {
+        m_entries.last().stats.elapsed = m_clock.elapsed();
+        touch({ StatsRole });
     });
     m_idleTimer.setSingleShot(true);
     m_idleTimer.setInterval(IDLE_MS);
@@ -121,6 +129,9 @@ QVariant Asker::data(const QModelIndex &index, int role) const
     case MessageRole:
         return entry.message;
 
+    case StatsRole:
+        return entry.stats.text();
+
     default:
         return QVariant();
     }
@@ -128,7 +139,8 @@ QVariant Asker::data(const QModelIndex &index, int role) const
 
 QHash<int, QByteArray> Asker::roleNames() const
 {
-    return { { QuestionRole, "question" }, { AnswerRole, "answer" }, { SourcesRole, "sources" }, { MessageRole, "message" } };
+    return { { QuestionRole, "question" }, { AnswerRole, "answer" }, { SourcesRole, "sources" }, { MessageRole, "message" },
+             { StatsRole, "stats" } };
 }
 
 int Asker::count() const
@@ -162,6 +174,8 @@ bool Asker::ask(const QString &question)
     job.cpuOnly = m_settings_ptr->cpuOnly();
     job.stop_ptr = std::make_shared<std::atomic_bool>(false);
     job.serial = ++m_serial;
+    m_clock.start();
+    job.clock = m_clock;
 
     for (const Entry &entry : std::as_const(m_entries))
     {
@@ -178,6 +192,7 @@ bool Asker::ask(const QString &question)
     endInsertRows();
     m_stop_ptr = job.stop_ptr;
     m_busy = true;
+    m_statsTimer.start();
     m_idleTimer.stop();
     setStatus(tr("Looking for knowledge..."));
     QMetaObject::invokeMethod(m_worker_ptr, [this, job]()
@@ -202,6 +217,7 @@ void Asker::clear()
     // Results of the running question are ignored
     ++m_serial;
     m_textTimer.stop();
+    m_statsTimer.stop();
     beginResetModel();
     m_entries.clear();
     endResetModel();
@@ -284,6 +300,12 @@ void Asker::work(const Job &job)
                         m_textTimer.start();
                     }
                 });
+            }, [this, &job](int request, int response)
+            {
+                post(job.serial, [this, request, response, time = job.clock.elapsed()]()
+                {
+                    m_entries.last().stats.count(request, response, time);
+                });
             }, [&job]()
             {
                 return job.stop_ptr->load();
@@ -299,15 +321,17 @@ void Asker::work(const Job &job)
         result = LocalModel::Failed;
     }
 
+    const qint64 elapsed = job.clock.elapsed();
+
     // A failed model is loaded again next time
     if (result == LocalModel::Failed)
     {
         m_model.unload();
     }
 
-    post(job.serial, [this, result]()
+    post(job.serial, [this, result, elapsed]()
     {
-        finish(result);
+        finish(result, elapsed);
     });
 }
 
@@ -357,9 +381,10 @@ void Asker::setStatus(const QString &text)
     emit changed();
 }
 
-void Asker::finish(LocalModel::Result result)
+void Asker::finish(LocalModel::Result result, qint64 elapsed)
 {
     Entry &entry = m_entries.last();
+    entry.stats.elapsed = elapsed;
     entry.usable = !entry.exchange.answer.trimmed().isEmpty();
 
     switch (result)
@@ -386,7 +411,8 @@ void Asker::finish(LocalModel::Result result)
     }
 
     m_textTimer.stop();
-    touch({ AnswerRole, MessageRole });
+    m_statsTimer.stop();
+    touch({ AnswerRole, MessageRole, StatsRole });
     m_busy = false;
     m_idleTimer.start();
     setStatus(QString());

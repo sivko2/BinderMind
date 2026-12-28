@@ -21,7 +21,8 @@ Made by Pronic Apps, Roman Verhovšek s.p. Written in C++ and QML with Qt 6 and 
    card and recommends the size of every family (Qwen, Gemma 4, Ministral, EuroLLM, Granite) that suits the computer best.
    The smaller sizes are offered too: they are faster and need less memory, but answer less well.
 3. Press **Train** and add files, folders or notes.
-4. Press **Ask**.
+4. Press **Ask**. Below every answer BinderMind shows the tokens of the request and the response, the time and the writing
+   speed. They are counted while the model works.
 
 The bar at the bottom of the main window shows the temperatures of the processor (CPU) and graphics card (GPU). From 90 °C on
 they are highlighted.
@@ -97,6 +98,7 @@ build\test\BinderMind.exe
 | `src/TextExtractor`, `src/TextChunker` | Text of documents, passages |
 | `src/KnowledgeBase` | SQLite database and search |
 | `src/Asker`, `src/AskPrompt`, `src/AnswerText` | Conversation, prompt, answers without pictures and links |
+| `src/AnswerStats` | Tokens, time and speed below an answer |
 | `src/LocalModel` | llama.cpp on the graphics card (Vulkan) or the processor (always with the setting **CPU only**) |
 | `src/ModelCatalog`, `src/HardwareInfo` | Known models; which ones suit the computer |
 | `src/Temperatures` | Temperatures of the processor and graphics card in the status bar |

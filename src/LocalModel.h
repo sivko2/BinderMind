@@ -85,12 +85,14 @@ public:
      * - history: Earlier questions and answers. The oldest ones are left out when there is no room.
      * - question: Question with everything that belongs to it.
      * - text: Receives every new piece of the answer.
+     * - count: Receives the number of tokens the model has to read, and has written so far, whenever they change.
      * - stop: Asked again and again while the model works; true gives up.
      *
      * Returns: How the answer ended.
      */
     Result answer(const QString &instructions, const QList<QPair<QString, QString>> &history, const QString &question,
-                  const std::function<void(const QString &)> &text, const std::function<bool()> &stop);
+                  const std::function<void(const QString &)> &text, const std::function<void(int, int)> &count,
+                  const std::function<bool()> &stop);
 
     /*
      * Frees the model.

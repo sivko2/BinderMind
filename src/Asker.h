@@ -1,11 +1,13 @@
 #pragma once
 
+#include "AnswerStats.h"
 #include "AskPrompt.h"
 #include "KnowledgeBase.h"
 #include "LocalModel.h"
 #include "ModelStore.h"
 
 #include <QAbstractListModel>
+#include <QElapsedTimer>
 #include <QThread>
 #include <QTimer>
 
@@ -29,7 +31,8 @@ public:
         QuestionRole = Qt::UserRole,
         AnswerRole,
         SourcesRole,
-        MessageRole
+        MessageRole,
+        StatsRole
     };
 
     /*
@@ -143,6 +146,8 @@ private:
         QList<Passage> sources;
         // Remark or error below the answer
         QString message;
+        // Tokens and time
+        AnswerStats stats;
         // The answer counts for the next questions
         bool usable = false;
     };
@@ -164,6 +169,8 @@ private:
         std::shared_ptr<std::atomic_bool> stop_ptr;
         // Number of the question
         int serial = 0;
+        // Runs since the question was asked
+        QElapsedTimer clock;
     };
 
     /*
@@ -206,8 +213,9 @@ private:
      *
      * Parameters:
      * - result: How the answer ended.
+     * - elapsed: Time since the question was asked, in milliseconds.
      */
-    void finish(LocalModel::Result result);
+    void finish(LocalModel::Result result, qint64 elapsed);
 
     /*
      * Tells the views that the last entry changed.
@@ -243,6 +251,10 @@ private:
     QString m_status;
     // Collects pieces of the answer, because the formatting takes time
     QTimer m_textTimer;
+    // Runs since the last question was asked
+    QElapsedTimer m_clock;
+    // Shows tokens and time while a question is being answered
+    QTimer m_statsTimer;
     // Frees the memory of the model when nothing was asked for a while
     QTimer m_idleTimer;
 };

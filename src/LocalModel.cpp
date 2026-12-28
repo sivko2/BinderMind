@@ -282,7 +282,8 @@ std::vector<int32_t> LocalModel::prompt(const QString &instructions, const QList
 }
 
 LocalModel::Result LocalModel::answer(const QString &instructions, const QList<QPair<QString, QString>> &history, const QString &question,
-                                      const std::function<void(const QString &)> &text, const std::function<bool()> &stop)
+                                      const std::function<void(const QString &)> &text, const std::function<void(int, int)> &count,
+                                      const std::function<bool()> &stop)
 {
     if (m_path.isEmpty())
     {
@@ -297,6 +298,8 @@ LocalModel::Result LocalModel::answer(const QString &instructions, const QList<Q
         return TooLong;
     }
 
+    const int asked = static_cast<int>(tokens.size());
+    count(asked, 0);
     llama_memory_clear(llama_get_memory(m_context_ptr), false);
 
     if (!read(tokens, 0))
@@ -312,7 +315,7 @@ LocalModel::Result LocalModel::answer(const QString &instructions, const QList<Q
     llama_sampler_chain_add(sampler_ptr, llama_sampler_init_temp(SAMPLE_TEMPERATURE));
     llama_sampler_chain_add(sampler_ptr, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
 
-    int position = static_cast<int>(tokens.size());
+    int position = asked;
     // Characters can be split over tokens; the decoder keeps their beginning
     QStringDecoder decoder(QStringConverter::Utf8);
     Result result = Cut;
@@ -328,6 +331,7 @@ LocalModel::Result LocalModel::answer(const QString &instructions, const QList<Q
             break;
         }
 
+        count(asked, i + 1);
         char piece[PIECE_BYTES];
         const int size = llama_token_to_piece(vocab_ptr, token, piece, PIECE_BYTES, 0, false);
         const QString more = decoder.decode(QByteArrayView(piece, std::max(0, size)));

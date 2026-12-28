@@ -1,3 +1,4 @@
+#include "AnswerStats.h"
 #include "AnswerText.h"
 #include "AskPrompt.h"
 #include "KnowledgeBase.h"
@@ -396,6 +397,26 @@ private slots:
                                                          "ministral-3b", "ministral-8b", "eurollm-1.7b", "eurollm-9b",
                                                          "granite-3b", "granite-8b" }));
         QCOMPARE(ids({ 64 * GIB, 24 * GIB }).size(), ModelCatalog::all().size());
+    }
+
+    /* Tokens and time below an answer. */
+    void countsTokens()
+    {
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        AnswerStats stats;
+        stats.elapsed = 1240;
+        QCOMPARE(stats.text(), QStringLiteral("Time: 1.2 s"));
+        stats.count(1234, 0, 2000);
+        QCOMPARE(stats.text(), QStringLiteral("Request: 1,234 tokens \u00b7 Response: 0 tokens \u00b7 Time: 1.2 s"));
+        // One token has no speed yet
+        stats.count(1234, 1, 5000);
+        QCOMPARE(stats.speed(), 0.0);
+        // The time before the first token does not count for the speed
+        stats.count(1234, 2, 5100);
+        stats.count(1234, 21, 7000);
+        QCOMPARE(stats.speed(), 10.0);
+        stats.elapsed = 72900;
+        QCOMPARE(stats.text(), QStringLiteral("Request: 1,234 tokens \u00b7 Response: 21 tokens \u00b7 Time: 1 min 12 s \u00b7 10.0 tokens/s"));
     }
 
     /* Temperatures of different computers. */

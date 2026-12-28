@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 
 # Version of BinderMind: v[MAJOR].[MINOR]-b[BUILDRUN]
 set(VERSION_MAJOR 0)
-set(VERSION_MINOR 3)
+set(VERSION_MINOR 4)
 
 project(BinderMind VERSION ${VERSION_MAJOR}.${VERSION_MINOR} LANGUAGES C CXX RC)
 
@@ -61,6 +61,7 @@ include(cmake/Llama.cmake)
 
 # Code without user interface, shared with the unit tests
 set(BINDERMIND_CORE_SOURCES
+    src/AnswerStats.h src/AnswerStats.cpp
     src/AnswerText.h src/AnswerText.cpp
     src/AskPrompt.h src/AskPrompt.cpp
     src/KnowledgeBase.h src/KnowledgeBase.cpp

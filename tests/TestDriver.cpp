@@ -137,11 +137,20 @@ void TestDriver::run()
         QElapsedTimer timer;
         timer.start();
         say(QStringLiteral("\nquestion: %1 (accepted %2)").arg(question).arg(m_asker_ptr->ask(question)));
-        waitFor([this]()
+        const QModelIndex index = m_asker_ptr->index(m_asker_ptr->count() - 1);
+        QElapsedTimer shown;
+        shown.start();
+        waitFor([this, &index, &shown]()
         {
+            // Tokens and time have to change while the model works
+            if (shown.elapsed() >= 1000)
+            {
+                shown.restart();
+                say(QStringLiteral("  running: ") + index.data(Asker::StatsRole).toString());
+            }
+
             return !m_asker_ptr->busy();
         }, 600);
-        const QModelIndex index = m_asker_ptr->index(m_asker_ptr->count() - 1);
         QString html = index.data(Asker::AnswerRole).toString();
         html = html.mid(html.indexOf(QLatin1String("<body")));
         say(html.remove(QRegularExpression(QStringLiteral("<[^>]*>"))).trimmed());
@@ -154,6 +163,7 @@ void TestDriver::run()
         }
 
         say(QStringLiteral("  %1 s %2").arg(timer.elapsed() / 1000.0).arg(index.data(Asker::MessageRole).toString()));
+        say(QStringLiteral("  stats: ") + index.data(Asker::StatsRole).toString());
     }
 
     if (!qEnvironmentVariable("BINDERMIND_SHOTS").isEmpty())
