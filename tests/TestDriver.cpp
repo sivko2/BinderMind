@@ -77,6 +77,13 @@ TestDriver::TestDriver(QQmlApplicationEngine *engine_ptr, ModelStore *models_ptr
 
 void TestDriver::run()
 {
+    const QString cpuOnly = qEnvironmentVariable("BINDERMIND_CPU_ONLY");
+
+    if (!cpuOnly.isEmpty())
+    {
+        m_engine_ptr->singletonInstance<QObject *>("BinderMind.Core", "Settings")->setProperty("cpuOnly", cpuOnly == QLatin1String("1"));
+    }
+
     const QString model = qEnvironmentVariable("BINDERMIND_MODEL");
     const QStringList names = m_models_ptr->names();
     say(QStringLiteral("models: ") + names.join(QStringLiteral(" | ")));

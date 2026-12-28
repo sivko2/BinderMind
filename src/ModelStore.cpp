@@ -73,6 +73,27 @@ ModelStore::ModelStore(Settings *settings_ptr, const Hardware &hardware, QObject
     , m_failed(false)
 {
     refresh();
+    // Other models suit the processor than the graphics card
+    connect(settings_ptr, &Settings::cpuOnlyChanged, this, [this]()
+    {
+        const QString before = info().id;
+        refresh();
+        const bool other = info().id != before;
+
+        if (other)
+        {
+            // The text was about the model before
+            m_status.clear();
+            m_failed = false;
+        }
+
+        emit changed();
+
+        if (other)
+        {
+            emit modelChanged();
+        }
+    });
 }
 
 ModelStore::~ModelStore()
@@ -135,7 +156,7 @@ QString ModelStore::name() const
 
 QString ModelStore::advice() const
 {
-    switch (ModelCatalog::place(info(), m_hardware))
+    switch (ModelCatalog::place(info(), usable()))
     {
     case ModelCatalog::OnGraphics:
         return tr("Suits this computer: it runs fast on the graphics card.");
@@ -148,6 +169,18 @@ QString ModelStore::advice() const
     }
 
     return tr("This model is large for this computer. It will be slow or may not start.");
+}
+
+Hardware ModelStore::usable() const
+{
+    Hardware result = m_hardware;
+
+    if (m_settings_ptr->cpuOnly())
+    {
+        result.gpu = 0;
+    }
+
+    return result;
 }
 
 QString ModelStore::folder()
@@ -163,15 +196,16 @@ QString ModelStore::path() const
 void ModelStore::refresh()
 {
     const QString chosen = m_settings_ptr->model();
-    const QList<ModelInfo> best = ModelCatalog::best(m_hardware);
-    const QList<ModelInfo> offered = ModelCatalog::offered(m_hardware);
+    const Hardware hardware = usable();
+    const QList<ModelInfo> best = ModelCatalog::best(hardware);
+    const QList<ModelInfo> offered = ModelCatalog::offered(hardware);
     m_models.clear();
     m_recommended.clear();
 
     for (const ModelInfo &model : best)
     {
         // On a weak computer even the smallest model of a family may be too large
-        if (ModelCatalog::place(model, m_hardware) != ModelCatalog::Nowhere)
+        if (ModelCatalog::place(model, hardware) != ModelCatalog::Nowhere)
         {
             m_recommended.append(model.id);
         }

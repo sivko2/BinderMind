@@ -44,10 +44,12 @@ static int coreCount()
     return qMax(1, count);
 }
 
-Asker::Asker(ModelStore *models_ptr, QObject *parent_ptr)
+Asker::Asker(ModelStore *models_ptr, const Settings *settings_ptr, QObject *parent_ptr)
     : QAbstractListModel(parent_ptr)
     , m_models_ptr(models_ptr)
+    , m_settings_ptr(settings_ptr)
     , m_worker_ptr(new QObject)
+    , m_cpuOnly(false)
     , m_serial(0)
     , m_busy(false)
 {
@@ -61,6 +63,14 @@ Asker::Asker(ModelStore *models_ptr, QObject *parent_ptr)
     m_idleTimer.setInterval(IDLE_MS);
     connect(&m_idleTimer, &QTimer::timeout, this, &Asker::release);
     connect(models_ptr, &ModelStore::releaseRequested, this, &Asker::release);
+    connect(settings_ptr, &Settings::cpuOnlyChanged, this, [this]()
+    {
+        // A running answer is finished first; the next question loads the model again
+        if (!m_busy)
+        {
+            release();
+        }
+    });
     m_worker_ptr->moveToThread(&m_thread);
     m_thread.start();
 }
@@ -149,6 +159,7 @@ bool Asker::ask(const QString &question)
     job.question = text;
     job.model = m_models_ptr->info();
     job.path = m_models_ptr->path();
+    job.cpuOnly = m_settings_ptr->cpuOnly();
     job.stop_ptr = std::make_shared<std::atomic_bool>(false);
     job.serial = ++m_serial;
 
@@ -302,7 +313,7 @@ void Asker::work(const Job &job)
 
 bool Asker::load(const Job &job)
 {
-    if (m_model.path() == job.path)
+    if (m_model.path() == job.path && m_cpuOnly == job.cpuOnly)
     {
         return true;
     }
@@ -317,8 +328,9 @@ bool Asker::load(const Job &job)
     };
     // Its memory is needed for the new one
     m_model.unload();
+    m_cpuOnly = job.cpuOnly;
     const int threads = coreCount();
-    const QString gpu = LocalModel::findGpu(job.model.memory);
+    const QString gpu = job.cpuOnly ? QString() : LocalModel::findGpu(job.model.memory);
 
     if (!gpu.isEmpty() && m_model.load(job.path, job.model.format, threads, gpu, stop))
     {

@@ -15,6 +15,7 @@ class Settings : public QObject
     Q_OBJECT
     Q_PROPERTY(bool startAtLogin READ startAtLogin WRITE setStartAtLogin NOTIFY startAtLoginChanged)
     Q_PROPERTY(bool darkMode READ darkMode WRITE setDarkMode NOTIFY changed)
+    Q_PROPERTY(bool cpuOnly READ cpuOnly WRITE setCpuOnly NOTIFY cpuOnlyChanged)
     Q_PROPERTY(QSize mainWindowSize READ mainWindowSize WRITE setMainWindowSize NOTIFY changed)
     Q_PROPERTY(bool mainWindowMaximized READ mainWindowMaximized WRITE setMainWindowMaximized NOTIFY changed)
 
@@ -57,6 +58,19 @@ public:
      * - value: True for dark mode.
      */
     void setDarkMode(bool value);
+
+    /*
+     * Returns: True when the language models must not use the graphics card.
+     */
+    bool cpuOnly() const;
+
+    /*
+     * Lets the language models run on the processor only, or also on the graphics card.
+     *
+     * Parameters:
+     * - value: True for the processor only.
+     */
+    void setCpuOnly(bool value);
 
     /*
      * Returns: Chosen language model (ModelInfo::id), empty until the user chooses one.
@@ -102,6 +116,8 @@ signals:
     void changed();
     // The start at login changed
     void startAtLoginChanged();
+    // The use of the graphics card by the language models changed
+    void cpuOnlyChanged();
 
 private:
     /*
@@ -121,6 +137,8 @@ private:
     QSettings m_store;
     // Dark mode
     bool m_darkMode;
+    // The language models run on the processor only
+    bool m_cpuOnly;
     // Chosen language model
     QString m_model;
     // Last size of the main window

@@ -13,6 +13,7 @@ class Trainer;
 // BINDERMIND_ADD     file or folder that is trained first
 // BINDERMIND_ASK     questions, separated by "|"
 // BINDERMIND_MODEL   model (ModelInfo::id) that is chosen first
+// BINDERMIND_CPU_ONLY "1": the model runs on the processor only, "0": also on the graphics card
 // BINDERMIND_DOWNLOAD "1": downloads the model, stops, continues and deletes it
 // The program ends when everything is done.
 class TestDriver : public QObject

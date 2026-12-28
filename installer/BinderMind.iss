@@ -8,7 +8,7 @@
 #endif
 
 #ifndef BinderMindVersion
-  #define BinderMindVersion "0.2"
+  #define BinderMindVersion "0.3"
 #endif
 
 #ifndef BinderMindBuild

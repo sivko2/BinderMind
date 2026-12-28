@@ -37,9 +37,10 @@ public:
      *
      * Parameters:
      * - models_ptr: Chosen model.
+     * - settings_ptr: Use of the graphics card.
      * - parent_ptr: Owning QObject.
      */
-    explicit Asker(ModelStore *models_ptr, QObject *parent_ptr = nullptr);
+    Asker(ModelStore *models_ptr, const Settings *settings_ptr, QObject *parent_ptr = nullptr);
 
     /*
      * Gives up a running answer and frees the model.
@@ -157,6 +158,8 @@ private:
         ModelInfo model;
         // File of the model
         QString path;
+        // The model must not use the graphics card
+        bool cpuOnly = false;
         // Tells to give up
         std::shared_ptr<std::atomic_bool> stop_ptr;
         // Number of the question
@@ -216,12 +219,16 @@ private:
 
     // Chosen model
     ModelStore *m_models_ptr;
+    // Settings
+    const Settings *m_settings_ptr;
     // Object that lives in the background thread
     QObject *m_worker_ptr;
     // Background thread
     QThread m_thread;
     // Model; belongs to the background thread
     LocalModel m_model;
+    // The model was loaded for the processor only; belongs to the background thread
+    bool m_cpuOnly;
     // Knowledge; belongs to the background thread
     std::unique_ptr<KnowledgeBase> m_knowledge_ptr;
     // Conversation
