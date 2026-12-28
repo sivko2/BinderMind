@@ -116,6 +116,7 @@ ApplicationWindow {
                     required property string answer
                     required property var sources
                     required property string message
+                    required property string stats
                     required property int index
                     readonly property bool running: Asker.busy && index === Asker.count - 1
 
@@ -155,6 +156,16 @@ ApplicationWindow {
                         selectByMouse: true
                         color: window.Material.foreground
                         selectionColor: window.Material.accentColor
+                    }
+
+                    // Tokens and time, counted while the model works
+                    Label {
+                        width: parent.width
+                        text: entry.stats
+                        textFormat: Text.PlainText
+                        wrapMode: Text.WordWrap
+                        opacity: 0.7
+                        font.pixelSize: 12
                     }
 
                     RowLayout {
