@@ -55,6 +55,7 @@ Settings::Settings(QObject *parent_ptr)
     , m_store(QString::fromLatin1(SETTINGS_PATH), QSettings::NativeFormat)
 {
     m_darkMode = m_store.value(QStringLiteral("DarkMode"), false).toBool();
+    m_cpuOnly = m_store.value(QStringLiteral("CpuOnly"), false).toBool();
     m_model = m_store.value(QStringLiteral("Model")).toString();
     m_mainWindowSize = plausibleWindowSize(QSize(m_store.value(QStringLiteral("MainWindowWidth"), 0).toInt(),
                                                  m_store.value(QStringLiteral("MainWindowHeight"), 0).toInt()));
@@ -141,6 +142,19 @@ void Settings::setDarkMode(bool value)
     if (store(m_darkMode, value, "DarkMode"))
     {
         emit changed();
+    }
+}
+
+bool Settings::cpuOnly() const
+{
+    return m_cpuOnly;
+}
+
+void Settings::setCpuOnly(bool value)
+{
+    if (store(m_cpuOnly, value, "CpuOnly"))
+    {
+        emit cpuOnlyChanged();
     }
 }
 

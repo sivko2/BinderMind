@@ -97,7 +97,7 @@ build\test\BinderMind.exe
 | `src/TextExtractor`, `src/TextChunker` | Text of documents, passages |
 | `src/KnowledgeBase` | SQLite database and search |
 | `src/Asker`, `src/AskPrompt`, `src/AnswerText` | Conversation, prompt, answers without pictures and links |
-| `src/LocalModel` | llama.cpp on the graphics card (Vulkan) or the processor |
+| `src/LocalModel` | llama.cpp on the graphics card (Vulkan) or the processor (always with the setting **CPU only**) |
 | `src/ModelCatalog`, `src/HardwareInfo` | Known models; which ones suit the computer |
 | `src/Temperatures` | Temperatures of the processor and graphics card in the status bar |
 | `src/ModelStore` | Download with checksum, continue, delete |

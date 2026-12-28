@@ -133,6 +133,33 @@ ApplicationWindow {
                     Layout.fillWidth: true
                 }
 
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.fillWidth: true
+
+                        Label { text: qsTr("CPU only") }
+
+                        Label {
+                            text: qsTr("The model runs on the processor and in the memory of the computer; the graphics card stays free. Answers are usually slower.")
+                            wrapMode: Text.WordWrap
+                            opacity: 0.7
+                            font.pixelSize: 12
+                            Layout.fillWidth: true
+                        }
+                    }
+
+                    Switch {
+                        objectName: "cpuOnly"
+                        checked: Settings.cpuOnly
+                        enabled: LocalModels.supported
+                        Accessible.name: qsTr("CPU only")
+                        onToggled: Settings.cpuOnly = checked
+                    }
+                }
+
                 ComboBox {
                     objectName: "model"
                     model: LocalModels.names

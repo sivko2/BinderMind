@@ -38,7 +38,7 @@ public:
      * Creates the store.
      *
      * Parameters:
-     * - settings_ptr: Chosen model.
+     * - settings_ptr: Chosen model and use of the graphics card.
      * - hardware: Sizes of this computer.
      * - parent_ptr: Owning QObject.
      */
@@ -147,6 +147,11 @@ signals:
     void releaseRequested();
 
 private:
+    /*
+     * Returns: Sizes of this computer the models may use: without the graphics card when the user wants the processor only.
+     */
+    Hardware usable() const;
+
     /*
      * Returns: Folder of the models.
      */

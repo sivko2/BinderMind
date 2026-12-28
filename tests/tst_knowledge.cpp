@@ -356,6 +356,8 @@ private slots:
         QTest::newRow("laptop") << 16 * GIB << 8 * GIB << QStringList { "qwen-9b", "gemma-e4b", "ministral-8b", "eurollm-9b", "granite-8b" };
         // A small model on the card is better than a large one on the processor
         QTest::newRow("small card") << 64 * GIB << 4 * GIB << QStringList { "qwen-2b", "gemma-e4b", "ministral-3b", "eurollm-1.7b", "granite-3b" };
+        // Also a computer with a graphics card and the setting "CPU only"
+        QTest::newRow("processor only") << 64 * GIB << qint64(0) << QStringList { "qwen-4b", "gemma-e4b", "ministral-3b", "eurollm-1.7b", "granite-3b" };
         QTest::newRow("workstation") << 64 * GIB << 24 * GIB << QStringList { "qwen-27b", "gemma-31b", "ministral-14b", "eurollm-22b", "granite-30b" };
     }
 

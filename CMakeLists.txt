@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 
 # Version of BinderMind: v[MAJOR].[MINOR]-b[BUILDRUN]
 set(VERSION_MAJOR 0)
-set(VERSION_MINOR 2)
+set(VERSION_MINOR 3)
 
 project(BinderMind VERSION ${VERSION_MAJOR}.${VERSION_MINOR} LANGUAGES C CXX RC)
 

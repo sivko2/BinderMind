@@ -65,7 +65,7 @@ int main(int argc, char **argv_ptr_ptr)
     Temperatures temperatures;
     ModelStore models(&settings, hardware.hardware());
     Trainer trainer;
-    Asker asker(&models);
+    Asker asker(&models, &settings);
     TrayController tray;
     HelpDocument help;
 
