@@ -6,6 +6,7 @@
 #include "NoNetwork.h"
 #include "Settings.h"
 #include "SingleInstance.h"
+#include "Temperatures.h"
 #include "Trainer.h"
 #include "TrayController.h"
 
@@ -61,6 +62,7 @@ int main(int argc, char **argv_ptr_ptr)
     Settings settings;
     settings.repairStartAtLogin();
     HardwareInfo hardware;
+    Temperatures temperatures;
     ModelStore models(&settings, hardware.hardware());
     Trainer trainer;
     Asker asker(&models);
@@ -70,6 +72,7 @@ int main(int argc, char **argv_ptr_ptr)
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "AppInfo", &info);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Settings", &settings);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Computer", &hardware);
+    qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Temperatures", &temperatures);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "LocalModels", &models);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Trainer", &trainer);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Asker", &asker);

@@ -22,6 +22,9 @@ Made by Pronic Apps, Roman Verhovšek s.p. Written in C++ and QML with Qt 6 and 
 3. Press **Train** and add files, folders or notes.
 4. Press **Ask**.
 
+The bar at the bottom of the main window shows the temperatures of the processor (CPU) and graphics card (GPU). From 90 °C on
+they are highlighted.
+
 Readable files: PDF, docx, odt, HTML, Markdown, text, log, CSV, JSON, XML, YAML, INI. The built-in help (F1) explains the rest.
 
 | Data | Place | New version | Uninstall |
@@ -95,6 +98,7 @@ build\test\BinderMind.exe
 | `src/Asker`, `src/AskPrompt`, `src/AnswerText` | Conversation, prompt, answers without pictures and links |
 | `src/LocalModel` | llama.cpp on the graphics card (Vulkan) or the processor |
 | `src/ModelCatalog`, `src/HardwareInfo` | Known models; which ones suit the computer |
+| `src/Temperatures` | Temperatures of the processor and graphics card in the status bar |
 | `src/ModelStore` | Download with checksum, continue, delete |
 | `src/Settings`, `src/SingleInstance`, `src/TrayController`, `src/HelpDocument`, `src/AppInfo` | Settings, one instance, tray, help, version |
 | `src/NoNetwork` | The user interface has no network access |
@@ -109,6 +113,9 @@ template in `src/LocalModel.cpp`.
 - The search compares words, not meanings: a question in another language than the document, or with synonyms only, finds nothing.
 - Scanned PDF files are not read (no text recognition), nor are old Word files (doc), presentations and spreadsheets.
 - Changed files are only read again after **Train again**.
+- Windows does not tell the temperature of the processor without a driver of its own. BinderMind shows the one of the graphics
+  inside the processor (same chip), otherwise the hottest thermal zone of the computer, which can differ. Some computers have
+  neither, and "–" is shown. BinderMind only shows temperatures; it does not slow down or stop when they are high.
 - The knowledge is not encrypted, and conversations are not saved.
 - Only the text of a document counts; pictures and the layout of tables are lost.
 - The user interface is in English only. The models answer in the language of the question.

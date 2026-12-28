@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 
 # Version of BinderMind: v[MAJOR].[MINOR]-b[BUILDRUN]
 set(VERSION_MAJOR 0)
-set(VERSION_MINOR 1)
+set(VERSION_MINOR 2)
 
 project(BinderMind VERSION ${VERSION_MAJOR}.${VERSION_MINOR} LANGUAGES C CXX RC)
 
@@ -65,6 +65,7 @@ set(BINDERMIND_CORE_SOURCES
     src/AskPrompt.h src/AskPrompt.cpp
     src/KnowledgeBase.h src/KnowledgeBase.cpp
     src/ModelCatalog.h src/ModelCatalog.cpp
+    src/Temperatures.h src/Temperatures.cpp
     src/TextChunker.h src/TextChunker.cpp
     src/TextExtractor.h src/TextExtractor.cpp
 )
@@ -127,7 +128,7 @@ set_target_properties(BinderMind PROPERTIES WIN32_EXECUTABLE TRUE)
 target_link_libraries(BinderMind PRIVATE
     Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     Qt6::Network Qt6::Svg Qt6::Sql Qt6::Pdf
-    user32 dxgi llama ggml ggml-base delayimp)
+    user32 dxgi gdi32 pdh llama ggml ggml-base delayimp)
 
 # The DLLs of llama.cpp are loaded when a model is used for the first time, so BinderMind
 # also starts on processors that cannot run them
@@ -153,7 +154,7 @@ if(BINDERMIND_TEST)
     qt_add_executable(tst_knowledge tests/tst_knowledge.cpp ${BINDERMIND_CORE_SOURCES})
     target_include_directories(tst_knowledge PRIVATE src)
     target_compile_definitions(tst_knowledge PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-    target_link_libraries(tst_knowledge PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Sql Qt6::Pdf Qt6::Test)
+    target_link_libraries(tst_knowledge PRIVATE Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Sql Qt6::Pdf Qt6::Test gdi32 pdh)
     add_test(NAME tst_knowledge COMMAND tst_knowledge)
 endif()
 

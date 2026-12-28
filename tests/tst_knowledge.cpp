@@ -2,6 +2,7 @@
 #include "AskPrompt.h"
 #include "KnowledgeBase.h"
 #include "ModelCatalog.h"
+#include "Temperatures.h"
 #include "TextChunker.h"
 #include "TextExtractor.h"
 
@@ -371,6 +372,26 @@ private slots:
         }
 
         QCOMPARE(ids, expected);
+    }
+
+    /* Temperatures of different computers. */
+    void choosesTemperatures()
+    {
+        // Laptop with graphics in the processor and a card
+        Temperatures::Values values = Temperatures::choose({ { false, 86.3 }, { true, 83.7 } }, { 40 });
+        QCOMPARE(values.gpu, 86);
+        QCOMPARE(values.cpu, 84);
+        QVERIFY(!values.cpuIsZone);
+        // The graphics in the processor say nothing, so the hottest sensor is taken
+        values = Temperatures::choose({ { false, 60 }, { true, 0 } }, { 27.8, 55.2 });
+        QCOMPARE(values.gpu, 60);
+        QCOMPARE(values.cpu, 55);
+        QVERIFY(values.cpuIsZone);
+        // Nothing usable
+        values = Temperatures::choose({ { false, 0 } }, { -273.15, 6000 });
+        QCOMPARE(values.gpu, Temperatures::UNKNOWN);
+        QCOMPARE(values.cpu, Temperatures::UNKNOWN);
+        QVERIFY(!values.cpuIsZone);
     }
 };
 
