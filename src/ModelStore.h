@@ -32,6 +32,10 @@ class ModelStore : public QObject
     Q_PROPERTY(bool failed READ failed NOTIFY changed)
     Q_PROPERTY(QString name READ name NOTIFY changed)
     Q_PROPERTY(QString advice READ advice NOTIFY changed)
+    Q_PROPERTY(bool canSee READ canSee NOTIFY changed)
+    Q_PROPERTY(bool visionInstalled READ visionInstalled NOTIFY changed)
+    Q_PROPERTY(bool visionPartial READ visionPartial NOTIFY changed)
+    Q_PROPERTY(QString visionSize READ visionSize NOTIFY changed)
 
 public:
     /*
@@ -99,7 +103,7 @@ public:
     bool checking() const;
 
     /*
-     * Returns: Downloaded part of the chosen model, 0 to 1.
+     * Returns: Downloaded part of the running download, otherwise of the chosen model, 0 to 1.
      */
     double progress() const;
 
@@ -124,9 +128,39 @@ public:
     QString advice() const;
 
     /*
+     * Returns: True when the chosen model can read pages, once its additional file is downloaded.
+     */
+    bool canSee() const;
+
+    /*
+     * Returns: File that lets the chosen model see.
+     */
+    QString visionPath() const;
+
+    /*
+     * Returns: True when this file is downloaded.
+     */
+    bool visionInstalled() const;
+
+    /*
+     * Returns: True when a part of this file is downloaded.
+     */
+    bool visionPartial() const;
+
+    /*
+     * Returns: Size of this file, for the user.
+     */
+    QString visionSize() const;
+
+    /*
      * Downloads the chosen model, or goes on with a part.
      */
     Q_INVOKABLE void download();
+
+    /*
+     * Downloads the file that lets the chosen model see, or goes on with a part.
+     */
+    Q_INVOKABLE void downloadVision();
 
     /*
      * Stops the download. The downloaded part is kept.
@@ -134,7 +168,7 @@ public:
     Q_INVOKABLE void cancel();
 
     /*
-     * Deletes the chosen model, or the downloaded part.
+     * Deletes the chosen model with the file that lets it see, or the downloaded parts.
      */
     Q_INVOKABLE void remove();
 
@@ -156,6 +190,19 @@ private:
      * Returns: Folder of the models.
      */
     static QString folder();
+
+    /*
+     * Starts a download, or goes on with a part.
+     *
+     * Parameters:
+     * - vision: True for the file that lets the model see, false for the model itself.
+     */
+    void begin(bool vision);
+
+    /*
+     * Returns: Complete size of the file that is downloaded, in bytes.
+     */
+    qint64 wantedSize() const;
 
     /*
      * Reads from an address.
@@ -210,6 +257,8 @@ private:
     QFile m_file;
     // A download is running
     bool m_downloading;
+    // The download is the file that lets the model see
+    bool m_vision;
     // The checksum is calculated
     bool m_checking;
     // Raised by every start and end, so late answers are ignored

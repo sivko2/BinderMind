@@ -262,7 +262,7 @@ ApplicationWindow {
                 TextArea {
                     id: questionField
                     objectName: "question"
-                    placeholderText: qsTr("Your question")
+                    placeholderText: Asker.blocked ? qsTr("Pages are being read. You can ask when that is done.") : qsTr("Your question")
                     textFormat: TextEdit.PlainText
                     wrapMode: TextArea.Wrap
                     selectByMouse: true
@@ -280,7 +280,7 @@ ApplicationWindow {
             PushButton {
                 text: Asker.busy ? qsTr("Stop") : qsTr("Ask")
                 highlighted: true
-                enabled: Asker.busy || (questionField.text.trim().length > 0 && LocalModels.installed && LocalModels.supported)
+                enabled: Asker.busy || (!Asker.blocked && questionField.text.trim().length > 0 && LocalModels.installed && LocalModels.supported)
                 onClicked: Asker.busy ? Asker.stop() : window.send()
             }
         }

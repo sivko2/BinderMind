@@ -2,6 +2,8 @@
 
 #include <ggml-backend.h>
 #include <llama.h>
+#include <mtmd-helper.h>
+#include <mtmd.h>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -21,6 +23,18 @@ static const int BATCH_TOKENS = 512;
 static const size_t GPU_SPARE = 400 * 1000 * 1000;
 // Longest answer, in tokens
 static const int ANSWER_TOKENS = 1536;
+// Longest text of a page, in tokens
+static const int PAGE_TOKENS = 4096;
+// Longest answer to a second request about a page, in tokens
+static const int FIND_TOKENS = 768;
+// Largest number of tokens for the picture of a page: more show smaller letters, but take longer
+static const int PICTURE_TOKENS = 2048;
+// The same for Gemma, which was not trained with more
+static const int PICTURE_TOKENS_GEMMA = 1120;
+// Tokens worked on at once when the model sees; the larger Gemma models need a whole picture in one go
+static const int PICTURE_BATCH_TOKENS = PICTURE_TOKENS_GEMMA;
+// While the processor looks at a picture it may give up after this number of steps
+static const int STOP_STEPS = 32;
 // How the next token is chosen: among the best ones, with little chance and without endless repetition
 static const int SAMPLE_TOP_K = 40;
 static const float SAMPLE_TOP_P = 0.9f;
@@ -172,7 +186,8 @@ QString LocalModel::findGpu(qint64 memory)
     return QString();
 }
 
-bool LocalModel::load(const QString &path, Format format, int threads, const QString &gpu, const std::function<bool()> &stop)
+bool LocalModel::load(const QString &path, Format format, int threads, const QString &gpu, const std::function<bool()> &stop,
+                      const QString &vision)
 {
     unload();
 
@@ -210,7 +225,8 @@ bool LocalModel::load(const QString &path, Format format, int threads, const QSt
 
     llama_context_params contextParams = llama_context_default_params();
     contextParams.n_ctx = CONTEXT_TOKENS;
-    contextParams.n_batch = BATCH_TOKENS;
+    contextParams.n_batch = vision.isEmpty() ? BATCH_TOKENS : PICTURE_BATCH_TOKENS;
+    contextParams.n_ubatch = contextParams.n_batch;
     contextParams.n_threads = threads;
     contextParams.n_threads_batch = threads;
     contextParams.abort_callback = [](void *self_ptr)
@@ -225,6 +241,46 @@ bool LocalModel::load(const QString &path, Format format, int threads, const QSt
         unload();
 
         return false;
+    }
+
+    if (!vision.isEmpty())
+    {
+        mtmd_helper_log_set([](ggml_log_level, const char *, void *)
+        {
+        }, nullptr);
+        mtmd_context_params visionParams = mtmd_context_params_default();
+        visionParams.use_gpu = !gpu.isEmpty();
+        visionParams.device = devices[0];
+        visionParams.print_timings = false;
+        visionParams.n_threads = threads;
+        visionParams.warmup = false;
+        visionParams.image_max_tokens = format == Gemma || format == GemmaLarge ? PICTURE_TOKENS_GEMMA : PICTURE_TOKENS;
+        visionParams.progress_callback = [](float, void *self_ptr)
+        {
+            return !static_cast<LocalModel *>(self_ptr)->m_stop();
+        };
+        visionParams.progress_callback_user_data = this;
+
+        // Looking at a picture takes the processor long. The graphics card would lose time by these breaks
+        if (gpu.isEmpty())
+        {
+            visionParams.cb_eval = [](ggml_tensor *, bool ask, void *self_ptr)
+            {
+                LocalModel *model_ptr = static_cast<LocalModel *>(self_ptr);
+
+                return ask ? ++model_ptr->m_steps % STOP_STEPS == 0 : !model_ptr->m_stop();
+            };
+            visionParams.cb_eval_user_data = this;
+        }
+
+        m_vision_ptr = mtmd_init_from_file(vision.toUtf8().constData(), m_model_ptr, visionParams);
+
+        if (m_vision_ptr == nullptr || !mtmd_support_vision(m_vision_ptr))
+        {
+            unload();
+
+            return false;
+        }
     }
 
     m_batch_ptr = llama_batch_ext_init(m_context_ptr);
@@ -307,20 +363,150 @@ LocalModel::Result LocalModel::answer(const QString &instructions, const QList<Q
         return stop() ? Stopped : Failed;
     }
 
+    return write(asked, ANSWER_TOKENS, false, text, [&count, asked](int written)
+    {
+        count(asked, written);
+    });
+}
+
+LocalModel::Result LocalModel::look(const QString &instructions, const QImage &page, const QString &request,
+                                    const std::function<void(const QString &)> &text, const std::function<bool()> &stop)
+{
+    if (m_path.isEmpty() || m_vision_ptr == nullptr || page.isNull())
+    {
+        return Failed;
+    }
+
+    m_stop = stop;
+    // Three bytes per point, without gaps between the lines
+    const QImage picture = page.convertToFormat(QImage::Format_RGB888);
+    const size_t line = static_cast<size_t>(picture.width()) * 3;
+    std::vector<unsigned char> points(line * static_cast<size_t>(picture.height()));
+
+    for (int y = 0; y < picture.height(); ++y)
+    {
+        std::copy_n(picture.constScanLine(y), line, points.data() + line * static_cast<size_t>(y));
+    }
+
+    mtmd_bitmap *bitmap_ptr = mtmd_bitmap_init(static_cast<uint32_t>(picture.width()), static_cast<uint32_t>(picture.height()), points.data());
+    const Marks &marks = MARKS[m_format];
+    const QByteArray words[] = { marks.system_ptr, instructions.toUtf8(), marks.user_ptr, request.toUtf8(), marks.model_ptr };
+    mtmd_input_text texts[5] = {};
+    mtmd_input_part parts[6] = {};
+    const mtmd_input_part *list[6] = {};
+
+    for (int i = 0; i < 5; ++i)
+    {
+        // Every second text is a mark of the prompt format
+        texts[i] = { words[i].constData(), static_cast<size_t>(words[i].size()), false, i % 2 == 0 };
+        // The picture stands before the request
+        parts[i < 3 ? i : i + 1].text = &texts[i];
+    }
+
+    parts[3].bitmap = bitmap_ptr;
+
+    for (int i = 0; i < 6; ++i)
+    {
+        list[i] = &parts[i];
+    }
+
+    mtmd_input_chunks *chunks_ptr = mtmd_input_chunks_init();
+    Result result = mtmd_tokenize_from_parts(m_vision_ptr, chunks_ptr, list, 6, true) == 0 ? Complete : Failed;
+    const size_t count = mtmd_input_chunks_size(chunks_ptr);
+
+    if (result == Complete && mtmd_helper_get_n_tokens(chunks_ptr) + PAGE_TOKENS > static_cast<size_t>(CONTEXT_TOKENS))
+    {
+        result = TooLong;
+    }
+
+    llama_memory_clear(llama_get_memory(m_context_ptr), false);
+    llama_pos position = 0;
+
+    for (size_t i = 0; i < count && result == Complete; ++i)
+    {
+        const int32_t error = mtmd_helper_eval_chunk_single(m_vision_ptr, m_context_ptr, mtmd_input_chunks_get(chunks_ptr, i), position, 0,
+                                                            PICTURE_BATCH_TOKENS, i + 1 == count, &position);
+
+        if (stop())
+        {
+            result = Stopped;
+        }
+        else if (error != 0)
+        {
+            result = Failed;
+        }
+    }
+
+    mtmd_input_chunks_free(chunks_ptr);
+    mtmd_bitmap_free(bitmap_ptr);
+
+    if (result != Complete)
+    {
+        return result;
+    }
+
+    return write(position, PAGE_TOKENS, true, text, [](int)
+    {
+    });
+}
+
+LocalModel::Result LocalModel::lookAgain(const QString &request, const std::function<void(const QString &)> &text, const std::function<bool()> &stop)
+{
+    if (m_path.isEmpty() || m_vision_ptr == nullptr)
+    {
+        return Failed;
+    }
+
+    m_stop = stop;
+    const llama_vocab *vocab_ptr = llama_model_get_vocab(m_model_ptr);
+    const Marks &marks = MARKS[m_format];
+    std::vector<int32_t> tokens = tokenize(vocab_ptr, marks.next_ptr, true);
+
+    for (const std::vector<int32_t> &more : { tokenize(vocab_ptr, request.toUtf8(), false), tokenize(vocab_ptr, marks.model_ptr, true) })
+    {
+        tokens.insert(tokens.end(), more.begin(), more.end());
+    }
+
+    if (m_position + static_cast<int>(tokens.size()) + FIND_TOKENS > CONTEXT_TOKENS)
+    {
+        return TooLong;
+    }
+
+    if (!read(tokens, m_position))
+    {
+        return stop() ? Stopped : Failed;
+    }
+
+    return write(m_position + static_cast<int>(tokens.size()), FIND_TOKENS, true, text, [](int)
+    {
+    });
+}
+
+LocalModel::Result LocalModel::write(int position, int limit, bool exact, const std::function<void(const QString &)> &text,
+                                     const std::function<void(int)> &count)
+{
     const llama_vocab *vocab_ptr = llama_model_get_vocab(m_model_ptr);
     llama_sampler *sampler_ptr = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    llama_sampler_chain_add(sampler_ptr, llama_sampler_init_top_k(SAMPLE_TOP_K));
-    llama_sampler_chain_add(sampler_ptr, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab_ptr), SAMPLE_REPEAT_TOKENS, SAMPLE_REPEAT, 0, 0));
-    llama_sampler_chain_add(sampler_ptr, llama_sampler_init_top_p(SAMPLE_TOP_P, 1));
-    llama_sampler_chain_add(sampler_ptr, llama_sampler_init_temp(SAMPLE_TEMPERATURE));
-    llama_sampler_chain_add(sampler_ptr, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
 
-    int position = asked;
+    if (exact)
+    {
+        // Always the best token: pages repeat words and numbers, and nothing may be left to chance
+        llama_sampler_chain_add(sampler_ptr, llama_sampler_init_greedy());
+    }
+    else
+    {
+        llama_sampler_chain_add(sampler_ptr, llama_sampler_init_top_k(SAMPLE_TOP_K));
+        llama_sampler_chain_add(sampler_ptr, llama_sampler_init_penalties(llama_vocab_n_tokens(vocab_ptr), SAMPLE_REPEAT_TOKENS, SAMPLE_REPEAT, 0, 0));
+        llama_sampler_chain_add(sampler_ptr, llama_sampler_init_top_p(SAMPLE_TOP_P, 1));
+        llama_sampler_chain_add(sampler_ptr, llama_sampler_init_temp(SAMPLE_TEMPERATURE));
+        llama_sampler_chain_add(sampler_ptr, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    }
+
     // Characters can be split over tokens; the decoder keeps their beginning
     QStringDecoder decoder(QStringConverter::Utf8);
     Result result = Cut;
 
-    for (int i = 0; i < ANSWER_TOKENS; ++i)
+    for (int i = 0; i < limit; ++i)
     {
         const int32_t token = llama_sampler_sample(sampler_ptr, m_context_ptr, -1);
 
@@ -331,7 +517,7 @@ LocalModel::Result LocalModel::answer(const QString &instructions, const QList<Q
             break;
         }
 
-        count(asked, i + 1);
+        count(i + 1);
         char piece[PIECE_BYTES];
         const int size = llama_token_to_piece(vocab_ptr, token, piece, PIECE_BYTES, 0, false);
         const QString more = decoder.decode(QByteArrayView(piece, std::max(0, size)));
@@ -341,15 +527,16 @@ LocalModel::Result LocalModel::answer(const QString &instructions, const QList<Q
             text(more);
         }
 
-        if (stop() || !read({ token }, position++))
+        if (m_stop() || !read({ token }, position++))
         {
-            result = stop() ? Stopped : Failed;
+            result = m_stop() ? Stopped : Failed;
 
             break;
         }
     }
 
     llama_sampler_free(sampler_ptr);
+    m_position = position;
 
     return result;
 }
@@ -362,6 +549,12 @@ void LocalModel::unload()
     {
         llama_batch_ext_free(m_batch_ptr);
         m_batch_ptr = nullptr;
+    }
+
+    if (m_vision_ptr != nullptr)
+    {
+        mtmd_free(m_vision_ptr);
+        m_vision_ptr = nullptr;
     }
 
     if (m_context_ptr != nullptr)

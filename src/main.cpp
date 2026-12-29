@@ -4,6 +4,7 @@
 #include "HelpDocument.h"
 #include "ModelStore.h"
 #include "NoNetwork.h"
+#include "PageReader.h"
 #include "Settings.h"
 #include "SingleInstance.h"
 #include "Temperatures.h"
@@ -66,6 +67,11 @@ int main(int argc, char **argv_ptr_ptr)
     ModelStore models(&settings, hardware.hardware());
     Trainer trainer;
     Asker asker(&models, &settings);
+    PageReader pages(&models, &settings, &asker);
+    QObject::connect(&pages, &PageReader::saved, &trainer, [&trainer](const QUrl &file)
+    {
+        trainer.add({ file });
+    });
     TrayController tray;
     HelpDocument help;
 
@@ -76,6 +82,7 @@ int main(int argc, char **argv_ptr_ptr)
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "LocalModels", &models);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Trainer", &trainer);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Asker", &asker);
+    qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Pages", &pages);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Tray", &tray);
     qmlRegisterSingletonInstance(CORE_URI, 1, 0, "Help", &help);
 
@@ -86,6 +93,8 @@ int main(int argc, char **argv_ptr_ptr)
     // Destroyed before the objects it shows
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&noNetwork);
+    // The engine deletes it
+    engine.addImageProvider(QStringLiteral("pages"), new PagePictures(&pages));
     engine.setInitialProperties({ { QStringLiteral("trayOnly"), trayOnly } });
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, []()
     {
@@ -94,7 +103,7 @@ int main(int argc, char **argv_ptr_ptr)
     engine.loadFromModule("BinderMind", "Main");
 
 #ifdef BINDERMIND_TEST
-    TestDriver driver(&engine, &models, &trainer, &asker);
+    TestDriver driver(&engine, &models, &trainer, &asker, &pages);
 #endif
 
     return QApplication::exec();

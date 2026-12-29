@@ -73,6 +73,7 @@ ApplicationWindow {
     }
 
     function openTrain() { return openWindow("train", "TrainWindow.qml", { host: mainWindow }) }
+    function openScan() { return openWindow("scan", "ScanWindow.qml", { host: mainWindow }) }
     function openAsk() { return openWindow("ask", "AskWindow.qml", { host: mainWindow }) }
     function openNote(id) { return openWindow("note", "NoteDialog.qml", { noteId: id, transientParent: dialogs["train"] || null }) }
     function openSource(source) { return openWindow("source", "SourceDialog.qml", { source: source, transientParent: dialogs["ask"] || null }) }
@@ -94,7 +95,7 @@ ApplicationWindow {
 
     // Tells the tray what is being done
     function showActivity() {
-        Tray.setStatus(Trainer.training ? Trainer.status
+        Tray.setStatus(Pages.busy ? Pages.status : Trainer.training ? Trainer.status
                        : LocalModels.downloading ? qsTr("Downloading: %1 %").arg(Math.floor(LocalModels.progress * 100)) : "")
     }
 
@@ -174,6 +175,16 @@ ApplicationWindow {
     }
 
     Connections {
+        target: Pages
+        function onChanged() { mainWindow.showActivity() }
+        function onFinished() {
+            var window = mainWindow.dialogs["scan"]
+            if (!window || !window.active)
+                Tray.notify(AppInfo.name, qsTr("Your pages are read. Look through the text and save it."))
+        }
+    }
+
+    Connections {
         target: LocalModels
         function onChanged() { mainWindow.showActivity() }
         function onModelChanged() {
@@ -196,6 +207,7 @@ ApplicationWindow {
             title: qsTr("&BinderMind")
 
             Action { text: qsTr("&Train"); shortcut: "Ctrl+T"; onTriggered: mainWindow.openTrain() }
+            Action { text: qsTr("Scan &pages"); shortcut: "Ctrl+P"; onTriggered: mainWindow.openScan() }
             Action { text: qsTr("&Ask"); shortcut: "Ctrl+K"; onTriggered: mainWindow.openAsk() }
 
             MenuSeparator {}

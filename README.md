@@ -20,7 +20,8 @@ Made by Pronic Apps, Roman Verhovšek s.p. Written in C++ and QML with Qt 6 and 
 2. Open **BinderMind > Settings** and download a language model. BinderMind looks at the processor, memory and graphics
    card and recommends the size of every family (Qwen, Gemma 4, Ministral, EuroLLM, Granite) that suits the computer best.
    The smaller sizes are offered too: they are faster and need less memory, but answer less well.
-3. Press **Train** and add files, folders or notes.
+3. Press **Train** and add files, folders or notes. **Scan pages** reads printed and handwritten pages from a scanner, photos or
+   scanned PDF files; you check the text and save it with the pictures of the pages as a PDF file that is trained.
 4. Press **Ask**. Below every answer BinderMind shows the tokens of the request and the response, the time and the writing
    speed. They are counted while the model works.
 
@@ -34,6 +35,7 @@ Readable files: PDF, docx, odt, HTML, Markdown, text, log, CSV, JSON, XML, YAML,
 | Settings | `HKCU\Software\BinderMind\BinderMind` | kept | deleted |
 | Language models | `%LOCALAPPDATA%\BinderMind\models` | kept | deleted |
 | Knowledge | `%LOCALAPPDATA%\BinderMind\knowledge.db` | kept | asks; a silent uninstall keeps it |
+| Scanned pages (PDF) | `%LOCALAPPDATA%\BinderMind\scans` | kept | together with the knowledge |
 
 ## What "training" means
 
@@ -43,6 +45,19 @@ and single facts could not be corrected or forgotten. Instead BinderMind uses re
 1. `TextExtractor` reads the text of a document, `TextChunker` cuts it into overlapping passages of up to 1200 characters.
 2. `KnowledgeBase` stores them in SQLite with a full-text index (FTS5, no accents, open word ends).
 3. For a question the six best passages (BM25) are put in front of it (`AskPrompt`), and the model writes the answer.
+
+## How pages are read
+
+1. `Scanner` opens the scan window of Windows (WIA 2). `PageImage` reads pictures and draws the pages of PDF files.
+2. `LocalModel::look` shows the picture to the chosen model with mtmd, the part of llama.cpp for pictures. Models that can see (Qwen,
+   Gemma 4, Ministral) need a second file (mmproj), which `ModelStore` downloads as `[model]-vision.gguf`.
+3. `PageText` holds the requests and removes endless repetitions. The model notes every drawing or photo in its text
+   (`[Picture: ...]`). When there are any, `LocalModel::lookAgain` asks for their places, and `PageImage::fit` moves the frames to
+   the end of the ink. The notes become marks like `![a red car](picture-1)`.
+4. The user corrects the text and the frames. `PagePdf` cuts the pictures out and writes a PDF file with real text, which is trained.
+
+`PageReader` has a model of its own and frees it after the last page. Because two models do not fit into the memory, questions
+(`Asker`) wait while pages are read. When the graphics card has too little memory, the processor does the work.
 
 ## Build
 
@@ -98,6 +113,7 @@ build\test\BinderMind.exe
 | `src/TextExtractor`, `src/TextChunker` | Text of documents, passages |
 | `src/KnowledgeBase` | SQLite database and search |
 | `src/Asker`, `src/AskPrompt`, `src/AnswerText` | Conversation, prompt, answers without pictures and links |
+| `src/PageReader`, `src/PageImage`, `src/PageText`, `src/PagePdf`, `src/Scanner` | Scanned pages: list and background work, pictures, texts, PDF file, scanner |
 | `src/AnswerStats` | Tokens, time and speed below an answer |
 | `src/LocalModel` | llama.cpp on the graphics card (Vulkan) or the processor (always with the setting **CPU only**) |
 | `src/ModelCatalog`, `src/HardwareInfo` | Known models; which ones suit the computer |
@@ -108,13 +124,19 @@ build\test\BinderMind.exe
 | `qml/` | Windows and dialogs; `Main.openWindow` opens each of them once |
 | `installer/BinderMind.iss` | Installer |
 
-A new model needs an entry in `src/ModelCatalog.cpp` with a fixed revision, size and SHA-256, and the marks of its chat
+A new model needs an entry in `src/ModelCatalog.cpp` with a fixed revision, size and SHA-256 (also of its mmproj file when it can see), and the marks of its chat
 template in `src/LocalModel.cpp`.
 
 ## Known gaps
 
 - The search compares words, not meanings: a question in another language than the document, or with synonyms only, finds nothing.
-- Scanned PDF files are not read (no text recognition), nor are old Word files (doc), presentations and spreadsheets.
+- Scanned PDF files are only read in the window "Scan pages", not when they are added as files. Old Word files (doc), presentations
+  and spreadsheets are not read.
+- Models misread words, above all in handwriting, and do not always notice it. The text has to be checked.
+- Models miss some pictures or frame them badly (Ministral often); the user can frame them by hand. Only the description of a
+  picture is trained, not the picture itself.
+- Photos in the formats HEIC, WebP and TIFF cannot be added. Unsaved pages are lost when BinderMind ends.
+- A page may have about 4000 tokens of text; the rest of a fuller page is missing (BinderMind says so).
 - Changed files are only read again after **Train again**.
 - Windows does not tell the temperature of the processor without a driver of its own. BinderMind shows the one of the graphics
   inside the processor (same chip), otherwise the hottest thermal zone of the computer, which can differ. Some computers have

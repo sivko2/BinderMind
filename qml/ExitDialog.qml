@@ -53,6 +53,14 @@ Window {
                 }
 
                 Label {
+                    visible: Pages.count > 0
+                    text: qsTr("There are scanned pages that are not saved. They will be lost.")
+                    color: "#e53935"
+                    wrapMode: Text.WordWrap
+                    Layout.fillWidth: true
+                }
+
+                Label {
                     text: qsTr("The conversation is not kept. Training goes on at the next start; a download can be continued in the settings. Your knowledge and the language models stay on this computer.")
                     wrapMode: Text.WordWrap
                     opacity: 0.8
