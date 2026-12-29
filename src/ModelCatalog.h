@@ -36,6 +36,17 @@ struct ModelInfo
     qint64 memory;
     // Prompt format
     LocalModel::Format format;
+    // File at the same address that lets the model see pictures; empty for a model that only knows text
+    QString visionFile;
+    // Size of this file, in bytes
+    qint64 visionSize = 0;
+    // SHA-256 of this file
+    QByteArray visionHash;
+
+    /*
+     * Returns: True when the model can read pictures of pages.
+     */
+    bool canSee() const;
 };
 
 // The language models BinderMind knows, and which of them suit a computer

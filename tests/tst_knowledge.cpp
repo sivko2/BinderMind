@@ -3,6 +3,9 @@
 #include "AskPrompt.h"
 #include "KnowledgeBase.h"
 #include "ModelCatalog.h"
+#include "PageImage.h"
+#include "PagePdf.h"
+#include "PageText.h"
 #include "Temperatures.h"
 #include "TextChunker.h"
 #include "TextExtractor.h"
@@ -347,6 +350,217 @@ private slots:
     }
 
     /* Models for different computers. */
+    void knowsModelsThatSee()
+    {
+        for (const ModelInfo &model : ModelCatalog::all())
+        {
+            const bool sees = model.family == QLatin1String("qwen") || model.family == QLatin1String("gemma") || model.family == QLatin1String("ministral");
+            QCOMPARE(model.canSee(), sees);
+            QCOMPARE(model.visionSize > 0, sees);
+            QCOMPARE(model.visionHash.size(), sees ? 64 : 0);
+        }
+    }
+
+    void readsPictures()
+    {
+        // Left half black, upper left corner transparent
+        QImage picture(400, 200, QImage::Format_ARGB32);
+        picture.fill(Qt::white);
+        QPainter painter(&picture);
+        painter.fillRect(0, 0, 200, 200, Qt::black);
+        painter.setCompositionMode(QPainter::CompositionMode_Clear);
+        painter.fillRect(0, 0, 50, 50, Qt::black);
+        painter.end();
+        const QString path = m_folder.filePath(QStringLiteral("page.png"));
+        QVERIFY(picture.save(path));
+
+        QList<PageSource> pages = PageImage::find(path);
+        QCOMPARE(pages.size(), 1);
+        QImage result = PageImage::load(pages.constFirst(), 1000);
+        QCOMPARE(result.size(), QSize(400, 200));
+        QCOMPARE(result.pixelColor(10, 10), QColor(Qt::white));
+        QCOMPARE(result.pixelColor(100, 100), QColor(Qt::black));
+        QCOMPARE(PageImage::load(pages.constFirst(), 100).size(), QSize(100, 50));
+
+        // To the right: what was on the left is above
+        pages.first().turns = 1;
+        result = PageImage::load(pages.constFirst(), 1000);
+        QCOMPARE(result.size(), QSize(200, 400));
+        QCOMPARE(result.pixelColor(100, 100), QColor(Qt::black));
+        QCOMPARE(result.pixelColor(100, 300), QColor(Qt::white));
+
+        QVERIFY(PageImage::find(write(QStringLiteral("broken.png"), "no picture")).isEmpty());
+        QVERIFY(PageImage::find(write(QStringLiteral("broken.pdf"), "no document")).isEmpty());
+        QVERIFY(PageImage::load({ m_folder.filePath(QStringLiteral("missing.jpg")) }, 100).isNull());
+    }
+
+    void readsPicturesOfPdf()
+    {
+        const QString path = m_folder.filePath(QStringLiteral("scanned.pdf"));
+        {
+            QPdfWriter writer(path);
+            QPainter painter(&writer);
+            writer.newPage();
+            painter.fillRect(0, 0, writer.width(), writer.height(), Qt::black);
+        }
+        const QList<PageSource> pages = PageImage::find(path);
+        QCOMPARE(pages.size(), 2);
+        const QImage first = PageImage::load(pages.at(0), 1000);
+        const QImage second = PageImage::load(pages.at(1), 1000);
+        QCOMPARE(first.height(), 1000);
+        QCOMPARE(first.pixelColor(first.rect().center()), QColor(Qt::white));
+        QCOMPARE(second.pixelColor(second.rect().center()), QColor(Qt::black));
+    }
+
+    void cleansPages()
+    {
+        QCOMPARE(PageText::clean(QStringLiteral("```markdown\n# Title\n\nText\n```\n")), QStringLiteral("# Title\n\nText"));
+        QCOMPARE(PageText::clean(QStringLiteral("Before\n```\ncode\n```")), QStringLiteral("Before\n```\ncode\n```"));
+        QCOMPARE(PageText::clean(QStringLiteral(" [Empty page]\n")), QString());
+        QCOMPARE(PageText::clean(QStringLiteral("Text\n\n[empty page]")), QStringLiteral("Text"));
+        QCOMPARE(PageText::clean(QStringLiteral("A $\\rightarrow$ B for $5")), QStringLiteral("A \u2192 B for $5"));
+    }
+
+    void noticesLoops()
+    {
+        QString page;
+
+        for (int i = 0; i < 60; ++i)
+        {
+            page += QStringLiteral("| Row %1 | %2 |\n").arg(i).arg(i * i);
+        }
+
+        QCOMPARE(PageText::findLoop(page), -1);
+        QCOMPARE(PageText::findLoop(QStringLiteral("Contents ") + QString(100, QLatin1Char('.'))), -1);
+        QCOMPARE(PageText::findLoop(QString()), -1);
+        const QString line = QStringLiteral("and so on, and so on\n");
+        const qsizetype end = PageText::findLoop(page + line.repeated(40));
+        QVERIFY(end >= page.size() && end <= page.size() + 2 * line.size());
+    }
+
+    void writesPages()
+    {
+        QCOMPARE(PageText::title(QStringLiteral("12.\n\n## **Navodila** za čebele\nBesedilo")), QStringLiteral("Navodila za čebele"));
+        QCOMPARE(PageText::title(QStringLiteral("---\nŽiga piše\nmami")), QStringLiteral("Žiga piše"));
+        QCOMPARE(PageText::title(QString()), QString());
+        QCOMPARE(PageText::title(QStringLiteral("TO JE TEST,\nMoje ime")), QStringLiteral("TO JE TEST"));
+        QCOMPARE(PageText::withoutTitle(QStringLiteral("# TO JE TEST,\n\nMoje ime"), QStringLiteral("TO JE TEST")), QStringLiteral("Moje ime"));
+        QCOMPARE(PageText::withoutTitle(QStringLiteral("Moje ime"), QStringLiteral("TO JE TEST")), QStringLiteral("Moje ime"));
+        QVERIFY(PageText::title(QStringLiteral("word ").repeated(50)).size() <= 80);
+
+        QCOMPARE(PageText::fileName(QStringLiteral("Račun 5/2026: \"voda\"...")), QStringLiteral("Račun 5 2026 voda"));
+        QCOMPARE(PageText::fileName(QStringLiteral("..\\..\\x")), QStringLiteral(".. .. x"));
+        QCOMPARE(PageText::fileName(QStringLiteral("con")), QStringLiteral("Scan con"));
+        QCOMPARE(PageText::fileName(QStringLiteral("???")), QStringLiteral("Scan"));
+    }
+
+    void findsPicturesInText()
+    {
+        const QString text = QStringLiteral("One\n[Picture: a car]\n[Signature] [?]\n[Drawing: a box]\nTwo");
+        QCOMPARE(PageText::pictures(text), QStringList({ QStringLiteral("a car"), QStringLiteral("a box") }));
+
+        // By number, in the order of Qwen
+        QList<QRectF> areas = PageText::areas(QStringLiteral("```json\n[{\"bbox_2d\": [100, 200, 300, 600], \"label\": \"2\"}, {\"bbox_2d\": [0, 0, 500, 500], \"label\": \"1\"}]"), 2);
+        QCOMPARE(areas, QList<QRectF>({ QRectF(0, 0, 0.5, 0.5), QRectF(QPointF(0.1, 0.2), QPointF(0.3, 0.6)) }));
+        // By place in the list, in the order of Gemma; too many, too small and cut off
+        areas = PageText::areas(QStringLiteral("[{\"box_2d\": [200, 100, 600, 300], \"label\": \"car\"}, {\"box_2d\": [5, 5, 5, 5]}, {\"box_2d\": [1, 1, 900, 900]}, {\"box_2d\": [1,"), 2);
+        QCOMPARE(areas, QList<QRectF>({ QRectF(QPointF(0.1, 0.2), QPointF(0.3, 0.6)), QRectF() }));
+        QCOMPARE(PageText::placeMarks(text, areas), QStringLiteral("One\n![a car](picture-1)\n[Signature] [?]\n[Drawing: a box]\nTwo"));
+        QCOMPARE(PageText::title(QStringLiteral("![a car](picture-1)\n[Picture: x]\nWords")), QStringLiteral("Words"));
+    }
+
+    void fitsFrames()
+    {
+        QImage page(1000, 1000, QImage::Format_RGB32);
+        page.fill(QColor(225, 220, 210));
+        QPainter painter(&page);
+        painter.fillRect(300, 300, 200, 100, Qt::blue);
+        // A line that the frame cuts
+        painter.fillRect(260, 350, 100, 4, Qt::blue);
+        painter.end();
+        const QRectF frame = PageImage::fit(page, QRectF(0.3, 0.3, 0.19, 0.1));
+        QVERIFY(qAbs(frame.left() - 0.252) < 0.005);
+        QVERIFY(qAbs(frame.right() - 0.508) < 0.005);
+        QVERIFY(qAbs(frame.top() - 0.292) < 0.005);
+        QVERIFY(qAbs(frame.bottom() - 0.408) < 0.005);
+        // Ink without an end does not carry the frame away
+        const QRectF inside = PageImage::fit(page, QRectF(0.4, 0.3, 0.1, 0.1));
+        QVERIFY(inside.left() > 0.38);
+        QVERIFY(PageImage::fit(page, QRectF()).isEmpty());
+    }
+
+    void writesPdf()
+    {
+        QImage scan(1000, 1400, QImage::Format_RGB32);
+        scan.fill(Qt::white);
+        QPainter painter(&scan);
+        painter.fillRect(200, 300, 400, 200, Qt::red);
+        painter.end();
+        const QString source = m_folder.filePath(QStringLiteral("scan.png"));
+        const QString secret = m_folder.filePath(QStringLiteral("secret.png"));
+        QImage other(300, 300, QImage::Format_RGB32);
+        other.fill(Qt::green);
+        QVERIFY(scan.save(source));
+        QVERIFY(other.save(secret));
+
+        PageContent first;
+        first.source.path = source;
+        first.text = QStringLiteral("## Čebele\n\nPrva vrstica\nDruga vrstica\n![rdeč okvir](picture-1)\nPo sliki <b>5 < 6</b>\n| Panj | Med |\n|---|---|\n| A-17 | 23,5 |\n\n"
+                                    "![tuja](%1)").arg(QUrl::fromLocalFile(secret).toString());
+        first.pictures.append({ 1, QRectF(0.2, 300.0 / 1400, 0.4, 200.0 / 1400) });
+        first.pictures.append({ 2, QRectF(0, 0, 1, 1) });
+        PageContent second;
+        second.source.path = source;
+        second.text = QStringLiteral("Druga stran: šžčđ");
+        const QString path = m_folder.filePath(QStringLiteral("result.pdf"));
+        QVERIFY(PagePdf::write(path, QStringLiteral("Navodila"), QDate(2026, 12, 29), { first, second }));
+
+        // The text can be trained
+        QString error;
+        const QList<TextPart> parts = TextExtractor::read(path, error);
+        QCOMPARE(error, QString());
+        QCOMPARE(parts.size(), 2);
+
+        for (const char *const word_ptr : { "Navodila", "2026-12-29", "Čebele", "Prva vrstica", "Druga vrstica", "rdeč okvir", "Po sliki", "A-17", "23,5", "[tuja]" })
+        {
+            QVERIFY2(parts.at(0).text.contains(QString::fromUtf8(word_ptr)), qPrintable(QString::fromUtf8(word_ptr) + QStringLiteral(" in ") + parts.at(0).text));
+        }
+
+        QVERIFY(!parts.at(0).text.contains(QStringLiteral("Prva vrstica Druga")));
+        QVERIFY(parts.at(1).text.contains(QStringLiteral("Druga stran: šžčđ")));
+
+        // The picture is there, a file named in the text is not
+        const QImage page = PageImage::load({ path, 0 }, 1000);
+        // The text starts 2 cm from the edges
+        int left = page.width();
+        int top = page.height();
+        int red = 0;
+        int green = 0;
+
+        for (int y = 0; y < page.height(); ++y)
+        {
+            for (int x = 0; x < page.width(); ++x)
+            {
+                const QColor color = page.pixelColor(x, y);
+
+                if (color.lightness() < 128)
+                {
+                    left = qMin(left, x);
+                    top = qMin(top, y);
+                }
+
+                red += color.red() > 200 && color.green() < 80 ? 1 : 0;
+                green += color.green() > 200 && color.red() < 80 ? 1 : 0;
+            }
+        }
+
+        QVERIFY2(qAbs(left - 0.097 * page.width()) < 8 && top > 60 && top < 100, qPrintable(QStringLiteral("%1 %2").arg(left).arg(top)));
+        // As large as on the scan: 40 % of the width and a seventh of the height
+        QVERIFY2(qAbs(red - page.width() * 0.4 * page.height() / 7) < 6000, qPrintable(QString::number(red)));
+        QCOMPARE(green, 0);
+        QVERIFY(!PagePdf::write(m_folder.filePath(QStringLiteral("missing/x.pdf")), QStringLiteral("x"), QDate(2026, 1, 1), { first }));
+    }
+
     void choosesModels_data()
     {
         QTest::addColumn<qint64>("ram");

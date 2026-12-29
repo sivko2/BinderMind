@@ -24,10 +24,7 @@ static const int STATS_MS = 100;
 // Time after which an unused model is freed, in milliseconds
 static const int IDLE_MS = 5 * 60 * 1000;
 
-/*
- * Returns: Number of processor cores. More threads than cores would make a model slower.
- */
-static int coreCount()
+int Asker::coreCount()
 {
     DWORD size = 0;
     GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &size);
@@ -54,6 +51,7 @@ Asker::Asker(ModelStore *models_ptr, const Settings *settings_ptr, QObject *pare
     , m_cpuOnly(false)
     , m_serial(0)
     , m_busy(false)
+    , m_blocked(false)
 {
     m_textTimer.setSingleShot(true);
     m_textTimer.setInterval(TEXT_MS);
@@ -153,6 +151,17 @@ bool Asker::busy() const
     return m_busy;
 }
 
+bool Asker::blocked() const
+{
+    return m_blocked;
+}
+
+void Asker::setBlocked(bool blocked)
+{
+    m_blocked = blocked;
+    emit changed();
+}
+
 QString Asker::status() const
 {
     return m_status;
@@ -162,7 +171,7 @@ bool Asker::ask(const QString &question)
 {
     const QString text = question.trimmed().left(MAX_QUESTION);
 
-    if (m_busy || text.isEmpty() || !m_models_ptr->installed() || !m_models_ptr->supported())
+    if (m_busy || m_blocked || text.isEmpty() || !m_models_ptr->installed() || !m_models_ptr->supported())
     {
         return false;
     }

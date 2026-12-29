@@ -8,7 +8,7 @@
 #endif
 
 #ifndef BinderMindVersion
-  #define BinderMindVersion "0.4"
+  #define BinderMindVersion "0.5"
 #endif
 
 #ifndef BinderMindBuild
@@ -252,15 +252,16 @@ begin
     RegDeleteValue(HKCU, RUN_KEY, '{#BinderMindName}');
     // Downloaded language models
     DelTree(ExpandConstant('{localappdata}\BinderMind\models'), True, True, True);
-    // The notes exist only here, so nobody should lose them by accident. A silent uninstall keeps them
-    if FileExists(ExpandConstant('{localappdata}\BinderMind\knowledge.db')) then
+    // The notes and the texts of scanned pages exist only here, so nobody should lose them by accident. A silent uninstall keeps them
+    if FileExists(ExpandConstant('{localappdata}\BinderMind\knowledge.db')) or DirExists(ExpandConstant('{localappdata}\BinderMind\scans')) then
     begin
-      if SuppressibleMsgBox('Do you also want to delete your knowledge (your notes and what BinderMind learned from your documents)?'
+      if SuppressibleMsgBox('Do you also want to delete your knowledge (your notes, the texts of scanned pages and what BinderMind learned from your documents)?'
         + #13#10#13#10 + 'Your documents themselves are not touched.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
       begin
         DeleteFile(ExpandConstant('{localappdata}\BinderMind\knowledge.db'));
         DeleteFile(ExpandConstant('{localappdata}\BinderMind\knowledge.db-wal'));
         DeleteFile(ExpandConstant('{localappdata}\BinderMind\knowledge.db-shm'));
+        DelTree(ExpandConstant('{localappdata}\BinderMind\scans'), True, True, True);
       end;
     end;
     RemoveDir(ExpandConstant('{localappdata}\BinderMind'));

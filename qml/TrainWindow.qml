@@ -65,6 +65,15 @@ ApplicationWindow {
                 onClicked: window.host.openNote(0)
             }
 
+            PushButton {
+                text: qsTr("Scan pages")
+                highlighted: true
+                ToolTip.visible: hovered
+                ToolTip.delay: 600
+                ToolTip.text: qsTr("Reads printed and handwritten pages from a scanner, photos or scanned PDF files")
+                onClicked: window.host.openScan()
+            }
+
             Item { Layout.fillWidth: true }
 
             PushButton {

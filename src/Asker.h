@@ -22,6 +22,7 @@ class Asker : public QAbstractListModel
     Q_OBJECT
     Q_PROPERTY(int count READ count NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    Q_PROPERTY(bool blocked READ blocked NOTIFY changed)
     Q_PROPERTY(QString status READ status NOTIFY changed)
 
 public:
@@ -81,6 +82,24 @@ public:
      * Returns: True while a question is being answered.
      */
     bool busy() const;
+
+    /*
+     * Returns: True while pages are read, which needs the memory of the model.
+     */
+    bool blocked() const;
+
+    /*
+     * Allows questions or not.
+     *
+     * Parameters:
+     * - blocked: True when nothing can be asked.
+     */
+    void setBlocked(bool blocked);
+
+    /*
+     * Returns: Number of processor cores. More threads than cores would make a model slower.
+     */
+    static int coreCount();
 
     /*
      * Returns: What is being done, for the user.
@@ -247,6 +266,8 @@ private:
     int m_serial;
     // A question is being answered
     bool m_busy;
+    // Pages are read
+    bool m_blocked;
     // What is being done
     QString m_status;
     // Collects pieces of the answer, because the formatting takes time

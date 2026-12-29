@@ -109,3 +109,4 @@ __pycache__/
 /.vscode/
 CMakeUserPresets.json
 CLAUDE.md
+scan/

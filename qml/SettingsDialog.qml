@@ -226,6 +226,29 @@ ApplicationWindow {
                     }
                 }
 
+                // Additional file that lets the model read scanned pages
+                RowLayout {
+                    spacing: 8
+                    visible: LocalModels.supported && !LocalModels.downloading
+                    Layout.fillWidth: true
+
+                    Label {
+                        text: !LocalModels.canSee ? qsTr("Scanned pages: this model cannot read them. Qwen, Gemma 4 and Ministral can.")
+                              : LocalModels.visionInstalled ? qsTr("Scanned pages: this model can read them.")
+                              : qsTr("Scanned pages: to read them, this model needs an additional file (%1).").arg(LocalModels.visionSize)
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: 12
+                        Layout.fillWidth: true
+                    }
+
+                    PushButton {
+                        objectName: "downloadVision"
+                        text: LocalModels.visionPartial ? qsTr("Continue") : qsTr("Download")
+                        visible: LocalModels.installed && LocalModels.canSee && !LocalModels.visionInstalled
+                        onClicked: LocalModels.downloadVision()
+                    }
+                }
+
                 Label {
                     text: qsTr("Models are downloaded from Hugging Face, who then see your internet address and which model you chose. Your documents, notes and questions never leave this computer.")
                     wrapMode: Text.WordWrap

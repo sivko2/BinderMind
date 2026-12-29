@@ -49,6 +49,9 @@ set(LLAMA_BUILD_TOOLS OFF)
 set(LLAMA_BUILD_EXAMPLES OFF)
 set(LLAMA_BUILD_SERVER OFF)
 set(LLAMA_BUILD_APP OFF)
+# mtmd lets the models see pages. Without video, which would start another program
+set(LLAMA_BUILD_MTMD ON CACHE BOOL "" FORCE)
+set(MTMD_VIDEO OFF CACHE BOOL "" FORCE)
 FetchContent_GetProperties(llama)
 
 if(NOT llama_POPULATED)
@@ -57,5 +60,5 @@ endif()
 
 unset(BUILD_SHARED_LIBS)
 # DLLs that belong next to the program
-set(BINDERMIND_LLAMA_DLLS $<TARGET_FILE:llama> $<TARGET_FILE:ggml> $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml-vulkan>)
+set(BINDERMIND_LLAMA_DLLS $<TARGET_FILE:llama> $<TARGET_FILE:mtmd> $<TARGET_FILE:ggml> $<TARGET_FILE:ggml-base> $<TARGET_FILE:ggml-cpu> $<TARGET_FILE:ggml-vulkan>)
 set(CMAKE_AUTOMOC ${_bindermind_automoc})

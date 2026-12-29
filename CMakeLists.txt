@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.21)
 
 # Version of BinderMind: v[MAJOR].[MINOR]-b[BUILDRUN]
 set(VERSION_MAJOR 0)
-set(VERSION_MINOR 4)
+set(VERSION_MINOR 5)
 
 project(BinderMind VERSION ${VERSION_MAJOR}.${VERSION_MINOR} LANGUAGES C CXX RC)
 
@@ -66,6 +66,9 @@ set(BINDERMIND_CORE_SOURCES
     src/AskPrompt.h src/AskPrompt.cpp
     src/KnowledgeBase.h src/KnowledgeBase.cpp
     src/ModelCatalog.h src/ModelCatalog.cpp
+    src/PageImage.h src/PageImage.cpp
+    src/PagePdf.h src/PagePdf.cpp
+    src/PageText.h src/PageText.cpp
     src/Temperatures.h src/Temperatures.cpp
     src/TextChunker.h src/TextChunker.cpp
     src/TextExtractor.h src/TextExtractor.cpp
@@ -80,6 +83,8 @@ qt_add_executable(BinderMind
     src/LocalModel.h src/LocalModel.cpp
     src/ModelStore.h src/ModelStore.cpp
     src/NoNetwork.h src/NoNetwork.cpp
+    src/PageReader.h src/PageReader.cpp
+    src/Scanner.h src/Scanner.cpp
     src/Settings.h src/Settings.cpp
     src/SingleInstance.h src/SingleInstance.cpp
     src/Trainer.h src/Trainer.cpp
@@ -105,6 +110,7 @@ qt_add_qml_module(BinderMind
         qml/SplashWindow.qml
         qml/TrainWindow.qml
         qml/NoteDialog.qml
+        qml/ScanWindow.qml
         qml/AskWindow.qml
         qml/SourceDialog.qml
         qml/ConfirmDialog.qml
@@ -129,11 +135,11 @@ set_target_properties(BinderMind PROPERTIES WIN32_EXECUTABLE TRUE)
 target_link_libraries(BinderMind PRIVATE
     Qt6::Core Qt6::Gui Qt6::GuiPrivate Qt6::Widgets Qt6::Qml Qt6::Quick Qt6::QuickControls2
     Qt6::Network Qt6::Svg Qt6::Sql Qt6::Pdf
-    user32 dxgi gdi32 pdh llama ggml ggml-base delayimp)
+    user32 dxgi gdi32 pdh ole32 oleaut32 wiaguid llama ggml ggml-base mtmd delayimp)
 
 # The DLLs of llama.cpp are loaded when a model is used for the first time, so BinderMind
 # also starts on processors that cannot run them
-target_link_options(BinderMind PRIVATE /DELAYLOAD:llama.dll /DELAYLOAD:ggml.dll /DELAYLOAD:ggml-base.dll)
+target_link_options(BinderMind PRIVATE /DELAYLOAD:llama.dll /DELAYLOAD:ggml.dll /DELAYLOAD:ggml-base.dll /DELAYLOAD:mtmd.dll)
 add_dependencies(BinderMind ggml-cpu ggml-vulkan)
 add_custom_command(TARGET BinderMind POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${BINDERMIND_LLAMA_DLLS} $<TARGET_FILE_DIR:BinderMind>
@@ -183,6 +189,8 @@ if(BINDERMIND_WINDEPLOYQT AND BINDERMIND_ISCC AND NOT BINDERMIND_TEST)
         COMMAND ${CMAKE_COMMAND} -E make_directory ${BINDERMIND_DEPLOY_DIR}
         COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:BinderMind> ${BINDERMIND_LLAMA_DLLS} ${BINDERMIND_DEPLOY_DIR}
         COMMAND ${CMAKE_COMMAND} -E copy ${llama_SOURCE_DIR}/LICENSE ${BINDERMIND_DEPLOY_DIR}/llama.cpp-LICENSE.txt
+        # Decoder of pictures inside mtmd.dll
+        COMMAND ${CMAKE_COMMAND} -E copy ${llama_SOURCE_DIR}/vendor/wuffs/LICENSE ${BINDERMIND_DEPLOY_DIR}/wuffs-LICENSE.txt
         # The shader compiler inside ggml-vulkan.dll
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/vk-shaderc/_deps/shaderc-src/LICENSE ${BINDERMIND_DEPLOY_DIR}/shaderc-LICENSE.txt
         COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/vk-shaderc/_deps/glslang-src/LICENSE.txt ${BINDERMIND_DEPLOY_DIR}/glslang-LICENSE.txt

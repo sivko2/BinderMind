@@ -2,13 +2,16 @@
 
 #include "Asker.h"
 #include "ModelStore.h"
+#include "PageReader.h"
 #include "Trainer.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QEventLoop>
+#include <QMouseEvent>
 #include <QQmlApplicationEngine>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QRegularExpression>
 #include <QTimer>
@@ -18,6 +21,8 @@
 
 // Time until the intro is over, in milliseconds
 static const int INTRO_MS = 3500;
+// Time until reading pages is stopped, in milliseconds
+static const int STOP_MS = 6000;
 
 /*
  * Writes a line to the console.
@@ -66,11 +71,12 @@ static bool waitFor(const std::function<bool()> &done, int seconds)
     return done();
 }
 
-TestDriver::TestDriver(QQmlApplicationEngine *engine_ptr, ModelStore *models_ptr, Trainer *trainer_ptr, Asker *asker_ptr)
+TestDriver::TestDriver(QQmlApplicationEngine *engine_ptr, ModelStore *models_ptr, Trainer *trainer_ptr, Asker *asker_ptr, PageReader *pages_ptr)
     : m_engine_ptr(engine_ptr)
     , m_models_ptr(models_ptr)
     , m_trainer_ptr(trainer_ptr)
     , m_asker_ptr(asker_ptr)
+    , m_pages_ptr(pages_ptr)
 {
     QTimer::singleShot(INTRO_MS, this, &TestDriver::run);
 }
@@ -119,6 +125,13 @@ void TestDriver::run()
         {
             return !m_trainer_ptr->training();
         }, 300);
+    }
+
+    const QStringList pages = qEnvironmentVariable("BINDERMIND_SCAN").split(QLatin1Char('|'), Qt::SkipEmptyParts);
+
+    if (!pages.isEmpty())
+    {
+        testPages(pages);
     }
 
     say(QStringLiteral("training: ") + m_trainer_ptr->status() + m_trainer_ptr->error());
@@ -175,6 +188,7 @@ void TestDriver::run()
             settings_ptr->setProperty("darkMode", dark);
             shoot("", QStringLiteral("main") + suffix, true);
             shoot("openTrain", QStringLiteral("train") + suffix);
+            shoot("openScan", QStringLiteral("scan") + suffix);
             shoot("openAsk", QStringLiteral("ask") + suffix);
             shoot("openSettings", QStringLiteral("settings") + suffix);
             shoot("openHelp", QStringLiteral("help") + suffix);
@@ -185,6 +199,109 @@ void TestDriver::run()
     }
 
     QCoreApplication::quit();
+}
+
+void TestDriver::testPages(const QStringList &files)
+{
+    connect(m_pages_ptr, &PageReader::notice, this, [](const QString &text)
+    {
+        say(QStringLiteral("notice: ") + text);
+    });
+
+    if (!m_models_ptr->visionInstalled())
+    {
+        m_models_ptr->downloadVision();
+        waitFor([this]()
+        {
+            return !m_models_ptr->downloading();
+        }, 1800);
+        say(QStringLiteral("file for pictures: installed %1, status '%2'").arg(m_models_ptr->visionInstalled()).arg(m_models_ptr->status()));
+    }
+
+    QList<QUrl> urls;
+
+    for (const QString &file : files)
+    {
+        urls.append(QUrl::fromLocalFile(file));
+    }
+
+    m_pages_ptr->add(urls);
+    QElapsedTimer timer;
+    // Stopping in the middle leaves the page unread
+    m_pages_ptr->read();
+    pause(STOP_MS);
+    timer.start();
+    m_pages_ptr->stop();
+    waitFor([this]()
+    {
+        return !m_pages_ptr->busy();
+    }, 120);
+    say(QStringLiteral("stopped after %1 ms, unread %2 of %3").arg(timer.elapsed()).arg(m_pages_ptr->unread()).arg(m_pages_ptr->count()));
+    timer.start();
+    m_pages_ptr->read();
+    say(QStringLiteral("pages: %1, question accepted meanwhile %2").arg(m_pages_ptr->count()).arg(m_asker_ptr->ask(QStringLiteral("Now?"))));
+    waitFor([this]()
+    {
+        return !m_pages_ptr->busy();
+    }, 3600);
+
+    for (int i = 0; i < m_pages_ptr->count(); ++i)
+    {
+        const QModelIndex index = m_pages_ptr->index(i);
+        say(QStringLiteral("--- %1, state %2 %3\n%4").arg(index.data(PageReader::NameRole).toString()).arg(index.data(PageReader::StateRole).toInt())
+                .arg(index.data(PageReader::MessageRole).toString(), index.data(PageReader::TextRole).toString()));
+    }
+
+    say(QStringLiteral("--- %1 s, title '%2'").arg(timer.elapsed() / 1000.0).arg(m_pages_ptr->suggestedTitle()));
+
+    if (!qEnvironmentVariable("BINDERMIND_SHOTS").isEmpty())
+    {
+        testFrame();
+        shoot("openScan", QStringLiteral("scan-read"));
+    }
+
+    const int before = m_trainer_ptr->count();
+    say(QStringLiteral("saved: %1").arg(m_pages_ptr->save(m_pages_ptr->suggestedTitle())));
+    waitFor([this, before]()
+    {
+        return m_trainer_ptr->count() > before;
+    }, 10);
+    waitFor([this]()
+    {
+        return !m_trainer_ptr->training();
+    }, 60);
+}
+
+void TestDriver::testFrame()
+{
+    QVariant result;
+    QMetaObject::invokeMethod(m_engine_ptr->rootObjects().constFirst(), "openScan", Q_RETURN_ARG(QVariant, result));
+    QQuickWindow *window_ptr = qobject_cast<QQuickWindow *>(result.value<QObject *>());
+    pause(2000);
+
+    if (window_ptr == nullptr)
+    {
+        say(QStringLiteral("frame: no window"));
+
+        return;
+    }
+
+    window_ptr->setProperty("framing", true);
+    QQuickItem *item_ptr = window_ptr->findChild<QQuickItem *>(QStringLiteral("framer"));
+    const QPointF from = item_ptr->mapToScene(QPointF(item_ptr->width() * 0.55, item_ptr->height() * 0.83));
+    const QPointF to = item_ptr->mapToScene(QPointF(item_ptr->width() * 0.8, item_ptr->height() * 0.92));
+    const auto send = [window_ptr](QEvent::Type type, const QPointF &point, Qt::MouseButton button, Qt::MouseButtons buttons)
+    {
+        QMouseEvent event(type, point, window_ptr->mapToGlobal(point), button, buttons, Qt::NoModifier);
+        QCoreApplication::sendEvent(window_ptr, &event);
+        pause(100);
+    };
+    send(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
+    send(QEvent::MouseMove, (from + to) / 2, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseMove, to, Qt::NoButton, Qt::LeftButton);
+    send(QEvent::MouseButtonRelease, to, Qt::LeftButton, Qt::NoButton);
+    const QModelIndex index = m_pages_ptr->index(0);
+    say(QStringLiteral("frame: %1 pictures, text\n%2").arg(index.data(PageReader::PicturesRole).toList().size()).arg(index.data(PageReader::TextRole).toString()));
 }
 
 void TestDriver::testDownload()

@@ -67,6 +67,7 @@ ModelStore::ModelStore(Settings *settings_ptr, const Hardware &hardware, QObject
     , m_hardware(hardware)
     , m_current(0)
     , m_downloading(false)
+    , m_vision(false)
     , m_checking(false)
     , m_serial(0)
     , m_announced(-1)
@@ -265,9 +266,41 @@ bool ModelStore::checking() const
 
 double ModelStore::progress() const
 {
-    const qint64 size = m_file.isOpen() ? m_file.size() : QFileInfo(path() + QLatin1String(PART)).size();
+    const QString name = m_downloading ? m_file.fileName() : path() + QLatin1String(PART);
+    const qint64 size = m_file.isOpen() ? m_file.size() : QFileInfo(name).size();
 
-    return qBound(0.0, static_cast<double>(size) / static_cast<double>(info().size), 1.0);
+    return qBound(0.0, static_cast<double>(size) / static_cast<double>(m_downloading ? wantedSize() : info().size), 1.0);
+}
+
+bool ModelStore::canSee() const
+{
+    return info().canSee();
+}
+
+QString ModelStore::visionPath() const
+{
+    // The files have the same name for several models
+    return folder() + info().id + QStringLiteral("-vision.gguf");
+}
+
+bool ModelStore::visionInstalled() const
+{
+    return canSee() && QFileInfo(visionPath()).size() == info().visionSize;
+}
+
+bool ModelStore::visionPartial() const
+{
+    return canSee() && QFileInfo::exists(visionPath() + QLatin1String(PART));
+}
+
+QString ModelStore::visionSize() const
+{
+    return gigabytes(info().visionSize);
+}
+
+qint64 ModelStore::wantedSize() const
+{
+    return m_vision ? info().visionSize : info().size;
 }
 
 QString ModelStore::status() const
@@ -282,21 +315,33 @@ bool ModelStore::failed() const
 
 void ModelStore::download()
 {
-    if (m_downloading || installed() || !supported())
+    if (!m_downloading && !installed() && supported())
     {
-        return;
+        begin(false);
     }
+}
 
+void ModelStore::downloadVision()
+{
+    if (!m_downloading && canSee() && !visionInstalled() && supported())
+    {
+        begin(true);
+    }
+}
+
+void ModelStore::begin(bool vision)
+{
     // From now on this is the choice, also when the computer changes
     m_settings_ptr->setModel(info().id);
     ++m_serial;
     m_downloading = true;
+    m_vision = vision;
     m_checking = false;
     m_failed = false;
     m_announced = -1;
     m_status.clear();
     m_writeError.clear();
-    m_file.setFileName(path() + QLatin1String(PART));
+    m_file.setFileName((vision ? visionPath() : path()) + QLatin1String(PART));
 
     if (!QDir().mkpath(folder()) || !m_file.open(QIODevice::ReadWrite))
     {
@@ -305,12 +350,12 @@ void ModelStore::download()
         return;
     }
 
-    if (m_file.size() > info().size)
+    if (m_file.size() > wantedSize())
     {
         m_file.resize(0);
     }
 
-    if (QStorageInfo(folder()).bytesAvailable() < info().size - m_file.size() + SPARE_SPACE)
+    if (QStorageInfo(folder()).bytesAvailable() < wantedSize() - m_file.size() + SPARE_SPACE)
     {
         finish(tr("There is not enough free space on the disk."));
 
@@ -320,14 +365,14 @@ void ModelStore::download()
     m_file.seek(m_file.size());
     emit changed();
 
-    if (m_file.size() == info().size)
+    if (m_file.size() == wantedSize())
     {
         verify();
 
         return;
     }
 
-    request(QUrl(QString::fromLatin1(SERVER) + info().address + info().file), 0);
+    request(QUrl(QString::fromLatin1(SERVER) + info().address + (vision ? info().visionFile : info().file)), 0);
 }
 
 void ModelStore::cancel()
@@ -343,6 +388,13 @@ void ModelStore::remove()
     cancel();
     emit releaseRequested();
     QFile::remove(path() + QLatin1String(PART));
+
+    if (canSee())
+    {
+        QFile::remove(visionPath() + QLatin1String(PART));
+        QFile::remove(visionPath());
+    }
+
     m_failed = QFile::exists(path()) && !QFile::remove(path());
     m_status = m_failed ? tr("The file could not be deleted.") : QString();
     refresh();
@@ -410,7 +462,7 @@ void ModelStore::request(const QUrl &url, int redirects)
         {
             finish(m_writeError);
         }
-        else if (m_file.size() == info().size)
+        else if (m_file.size() == wantedSize())
         {
             verify();
         }
@@ -456,7 +508,7 @@ void ModelStore::write(QNetworkReply *reply_ptr)
 
     const QByteArray data = reply_ptr->readAll();
 
-    if (m_file.size() + data.size() > info().size)
+    if (m_file.size() + data.size() > wantedSize())
     {
         m_file.resize(0);
         m_writeError = tr("The file is not the expected one and was deleted.");
@@ -492,7 +544,7 @@ void ModelStore::verify()
     const int serial = m_serial;
     m_stop_ptr = std::make_shared<std::atomic_bool>(false);
     auto good_ptr = std::make_shared<std::atomic_bool>(false);
-    QThread *thread_ptr = QThread::create([stop_ptr = m_stop_ptr, good_ptr, name = m_file.fileName(), expected = info().hash]()
+    QThread *thread_ptr = QThread::create([stop_ptr = m_stop_ptr, good_ptr, name = m_file.fileName(), expected = m_vision ? info().visionHash : info().hash]()
     {
         QFile file(name);
         QCryptographicHash hash(QCryptographicHash::Sha256);
@@ -529,14 +581,19 @@ void ModelStore::verify()
             QFile::remove(m_file.fileName());
             finish(tr("The file is not the expected one and was deleted."));
         }
-        else if (!QFile::rename(m_file.fileName(), path()))
+        else if (!QFile::rename(m_file.fileName(), m_vision ? visionPath() : path()))
         {
-            finish(tr("The file cannot be written: %1").arg(path()));
+            finish(tr("The file cannot be written: %1").arg(m_vision ? visionPath() : path()));
         }
         else
         {
             finish(QString());
-            emit modelChanged();
+
+            // The model itself stays the same
+            if (!m_vision)
+            {
+                emit modelChanged();
+            }
         }
     });
     thread_ptr->start(QThread::LowPriority);

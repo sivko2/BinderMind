@@ -31,13 +31,32 @@ answers your questions with their help and with the general knowledge of a langu
     <dt>Add files</dt><dd>Choose one or more documents. You can also drop files and folders into the list.</dd>
     <dt>Add folder</dt><dd>Adds every readable document in the folder and the folders inside it. Hidden folders are left out.</dd>
     <dt>Write a note</dt><dd>For everything that is in no document: tips, rules, addresses, how you do things.</dd>
+    <dt>Scan pages</dt><dd>Reads the text of paper pages, also handwritten ones. See <b>Scanning pages</b>.</dd>
     <dt>Train again</dt><dd>Reads documents that changed since the last training, and those that could not be read. BinderMind does not do this by itself.</dd>
     <dt>Forget</dt><dd>The bin removes a document from the knowledge. The file itself is never changed or deleted. A deleted note is gone.</dd>
   </dl>
 </div>
 <p>BinderMind reads PDF, Word (docx), OpenDocument (odt), HTML, Markdown, text, log, CSV, JSON, XML, YAML and INI files up to 200 MB.</p>
-<div class="callout note">Scanned PDF files are pictures without text and cannot be read. Files with a password cannot be read either.</div>
+<div class="callout note">Scanned PDF files are pictures without text. Add them in the window <b>Scan pages</b> instead. Files with a password cannot be read.</div>
 <div class="callout ok">Training does not change the language model. BinderMind cuts your documents into passages and builds an index of them. For every question it finds the best passages and hands them to the model. New knowledge is therefore available at once, can be forgotten again and works with every model.</div>
+
+<h2>Scanning pages</h2>
+<p>The language model can look at pages and write down their text: printed pages, tables, forms and handwriting. Pictures and
+drawings are cut out and described in a sentence. Open <b>BinderMind &gt; Scan pages</b>, or press <b>Scan pages</b> in the training window.</p>
+<ol>
+  <li>Press <b>Use the scanner</b>, or add photos (JPEG, PNG, BMP) and scanned PDF files. Turn pages that lie on their side.</li>
+  <li>Press <b>Read pages</b>. You can stop at any time; pages that are read stay.</li>
+  <li>Click a page, compare its text with the picture and correct it. A click on the picture enlarges it.</li>
+  <li>Check the title and press <b>Save and train</b>. The text and the pictures of all pages become one PDF file, and BinderMind learns its text.</li>
+</ol>
+<p>Drawings, photos and diagrams are cut out of the page and placed in the PDF file where they belong, with their description below. Green frames show them.
+In the text each has a line such as <b>![a red car](picture-1)</b>: change the words in the square brackets, move the line, or delete it to leave the picture out. When a picture
+is missing or its frame is wrong, click in the text where it belongs, press the frame button below the page and drag over the picture.</p>
+<div class="callout note">Qwen, Gemma 4 and Ministral can read pages; EuroLLM and Granite cannot. The model needs an additional file for it, which you download once in this window or in the settings.</div>
+<div class="callout tip">Reading needs more memory than answering. When it takes minutes per page, the model does not fit into the graphics card: choose a smaller one, such as Qwen 3.5 2B or 4B, for reading. Qwen also frames pictures best; Ministral often misses their place. For good results scan with 200 to 300 dpi, or take photos from straight above in good light.</div>
+<div class="callout note">Models misread words, above all in handwriting, and may do so without telling. Check names, numbers and dates before you save. <b>[?]</b> marks a word the model could not read.</div>
+<p>While pages are read, no questions can be asked. The scanned pages themselves are not kept: pages you did not save are gone when BinderMind ends. The PDF files are in
+the folder <code style="background-color:{{code}}">%LOCALAPPDATA%\BinderMind\scans</code>.</p>
 
 <h2>Asking</h2>
 <div class="defs">
@@ -93,7 +112,7 @@ work hard, so the numbers rise while a model writes. From 90 °C on they are hig
     <dt>Start at login</dt><dd>Windows starts BinderMind in the system tray after you log in.</dd>
     <dt>Dark mode</dt><dd>Switches all windows to dark colours.</dd>
     <dt>CPU only</dt><dd>The language model runs on the processor and leaves the graphics card and its memory to other programs. Answers are usually slower, so smaller models are recommended then. It counts from the next question on.</dd>
-    <dt>LLM AI model</dt><dd>Chooses, downloads and deletes the language model.</dd>
+    <dt>LLM AI model</dt><dd>Chooses, downloads and deletes the language model, and downloads the file it needs to read scanned pages.</dd>
   </dl>
 </div>
 
@@ -101,6 +120,7 @@ work hard, so the numbers rise while a model writes. From 90 °C on they are hig
 <div class="defs">
   <dl>
     <dt>Ctrl+T</dt><dd>Train</dd>
+    <dt>Ctrl+P</dt><dd>Scan pages</dd>
     <dt>Ctrl+K</dt><dd>Ask</dd>
     <dt>Ctrl+,</dt><dd>Settings</dd>
     <dt>F1</dt><dd>This help</dd>
@@ -108,11 +128,11 @@ work hard, so the numbers rise while a model writes. From 90 °C on they are hig
 </div>
 
 <h2>Your data</h2>
-<p>The knowledge and the models are in the folder <code style="background-color:{{code}}">%LOCALAPPDATA%\BinderMind</code>. The knowledge holds the
+<p>The knowledge, the texts of scanned pages and the models are in the folder <code style="background-color:{{code}}">%LOCALAPPDATA%\BinderMind</code>. The knowledge holds the
 text of your documents and notes and is not encrypted, so protect your Windows account.</p>
 <p>A new version keeps the settings, the knowledge and the models. When you uninstall BinderMind, the settings and the models are deleted, and you are
-asked about the knowledge.</p>
-<div class="callout ok">BinderMind uses the internet for one thing only: to download a model when you press Download or Continue.</div>
+asked about the knowledge and the texts of scanned pages.</p>
+<div class="callout ok">BinderMind uses the internet for one thing only: to download a model or its file for scanned pages when you press Download or Continue.</div>
 
 <h2>When something does not work</h2>
 <div class="defs">
@@ -120,6 +140,7 @@ asked about the knowledge.</p>
     <dt>The model could not be used</dt><dd>There is not enough free memory. Close other programs, or choose a smaller model.</dd>
     <dt>Answers are slow</dt><dd>The model runs on the processor. Turn off <b>CPU only</b> in the settings if it is on, close programs that use the graphics card, or choose a smaller model.</dd>
     <dt>My document is not found</dt><dd>Look into the training window whether it is trained, then use words that are in the document.</dd>
+    <dt>The scanner is not found</dt><dd>Turn it on and look whether Windows knows it (Settings &gt; Bluetooth &amp; devices &gt; Printers &amp; scanners). You can also scan with another program and add the files.</dd>
     <dt>The download stops</dt><dd>Press <b>Continue</b>. Nothing that is here already is loaded again.</dd>
   </dl>
 </div>
